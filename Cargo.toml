@@ -2,5 +2,5 @@
 # Ward-Beck Plugin Core: what every Ward-Beck module plugin shares. Each module's plugin lives in its own
 # module repo (MODULES.<CATEGORY>.<Mxxx>/plugin) and depends on this.
 [workspace]
-members = ["panel"]
+members = ["panel", "mxl", "bridge", "xtask"]
 resolver = "2"

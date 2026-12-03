@@ -57,10 +57,15 @@ and it builds Windows, macOS and Linux and publishes the release.
 
 | Folder | What |
 |---|---|
+| `mxl/` | `wbs-mxl`: MXL flows for the plugins. `Writer` puts a plugin's audio into an MXL flow (the open libmxl continuous layout, domain "Ward-Beck Plugins", Active while held), `Reader` plays any flow back (the Tap's own rings too), behind its writer, resampled and drift-corrected. Real-time safe. [docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) |
+| `bridge/` | **WBS MXL Bridge** (`wbs-mxl-bridge`): the conduit plugin. SEND puts the track into its own MXL flow, RETURN plays any MXL flow into the track (the Audio Tap's program bus, a Bit Spitter, a POD-33 tone, another plugin's SEND), so the Audio Tap and XTM route to and from the DAW. `cargo xtask bundle wbs-mxl-bridge --release` |
 | `panel/` | `wbs-panel`: module front panels for plugin editors, drawn with egui. Anodised panel with silver trims and thumb screws, Elma-style coloured knob caps (green, yellow, red, black, white) with scales, red and white latching push-buttons, red / green / amber LEDs, the WBS edgewise VU, the WBS logo. A module is laid out as on its drawing (x along the module, y across) and shown upright, WBS badge at the top. |
 | `art/` | `concept-rack-gemini.svg`: the concept rendering of the M582C / M584 / M456 / M407 rack the look follows (a concept drawing, not archive evidence). |
 | `build-shims/linux/` | pkg-config shims for building on a machine without `libx11-xcb-dev` / `libjack-dev` (run `build-shims/linux/links.sh` once, then `PKG_CONFIG_PATH=build-shims/linux LIBRARY_PATH=build-shims/linux/lib`). |
 | `.github/workflows/` | `plugin-release.yml`: the release build every module repo calls. |
+
+**MXL.** Every plugin can be a conduit to MXL, the shared-memory media exchange the Audio Tap and XTM use:
+[docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) is the twenty-step plan and the format; the bridge plugin is the first to do it.
 
 Plugins are built with [nih-plug](https://github.com/robbert-vdh/nih-plug).
 
