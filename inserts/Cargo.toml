@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+# The Ward-Beck module DSPs as inserts: one face (JSON settings, meters) over each module's own DSP crate,
+# and chains of them by name. Shared by every host: the XTM (in the browser, through web-dsp/), the Audio Tap.
+[package]
+name = "wbs-inserts"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Ward-Beck"
+description = "Ward-Beck module DSPs (M404, M462, M462A, M462B, M464, M466, M467) as chained inserts with JSON settings"
+publish = false
+
+[dependencies]
+serde_json = "1"
+# Each module's DSP from its own module repo, without its VST (WBSps.ca/.cargo/config.toml points these at the local clones)
+wbs-m466 = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module", default-features = false }
+wbs-m467 = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module", default-features = false }
+wbs-m462 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462-Equalizer-Module", default-features = false }
+wbs-m462a = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module", default-features = false }
+wbs-m462b = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module", default-features = false }
+wbs-m464 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter", default-features = false }
+wbs-m404 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer", default-features = false }

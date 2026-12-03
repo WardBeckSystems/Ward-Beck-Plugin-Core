@@ -2715,6 +2715,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbs-inserts"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "wbs-m404",
+ "wbs-m462",
+ "wbs-m462a",
+ "wbs-m462b",
+ "wbs-m464",
+ "wbs-m466",
+ "wbs-m467",
+]
+
+[[package]]
+name = "wbs-m404"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m462"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m462a"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m462b"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m464"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m466"
+version = "0.1.0"
+
+[[package]]
+name = "wbs-m467"
+version = "0.1.0"
+
+[[package]]
 name = "wbs-mxl"
 version = "0.1.0"
 dependencies = [
@@ -2737,6 +2779,14 @@ version = "0.1.0"
 dependencies = [
  "nih_plug",
  "nih_plug_egui",
+]
+
+[[package]]
+name = "wbs-web-dsp"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "wbs-inserts",
 ]
 
 [[package]]

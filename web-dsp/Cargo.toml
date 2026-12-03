@@ -1,0 +1,17 @@
+# Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+# The module DSPs (wbs-inserts) as WebAssembly for the browser: the XTM's FILTERS and COMPRESSOR racks run
+# the same Rust as the VST3 / CLAP plugins and the Audio Tap, in an AudioWorklet.
+#   cargo build -p wbs-web-dsp --release --target wasm32-unknown-unknown
+[package]
+name = "wbs-web-dsp"
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Ward-Beck"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1"
+wbs-inserts = { path = "../inserts" }
