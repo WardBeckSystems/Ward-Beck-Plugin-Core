@@ -25,6 +25,14 @@ pub trait Dsp: Send {
     fn settings(&self) -> Value;
     fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String>;
     fn meters(&self) -> Value;
+    /// Process with a KEY input (planar; the M467's detector listens to it). A module without one ignores it.
+    fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], _key: &[&[f32]]) {
+        self.process(sample_rate, chans);
+    }
+    /// Does it take a KEY input?
+    fn keyed(&self) -> bool {
+        false
+    }
 }
 
 /// A module that can be inserted.
@@ -304,6 +312,18 @@ mod m467 {
 
     impl Dsp for Insert {
         rate_and_process!();
+
+        fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+            if sample_rate != self.rate && sample_rate > 0 {
+                self.rate = sample_rate;
+                self.dsp.set_sample_rate(sample_rate as f32);
+            }
+            self.dsp.process_keyed(chans, key);
+        }
+
+        fn keyed(&self) -> bool {
+            true
+        }
 
         fn settings(&self) -> Value {
             let s = self.dsp.settings();
