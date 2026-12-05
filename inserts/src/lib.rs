@@ -347,6 +347,7 @@ mod m466 {
                 "insert": s.insert, "comp": s.comp, "lim": s.lim, "de_ess": s.de_ess, "meter_vu": s.meter_vu,
                 "sens_db": s.sens_db, "comp_thld_db": s.comp_thld_db, "slope": s.slope, "comp_rls_s": s.comp_rls_s,
                 "lim_thld_db": s.lim_thld_db, "lim_rls_s": s.lim_rls_s, "ds_hz": s.ds_hz,
+                "comp_att_ms": s.comp_att_ms, "knee_db": s.knee_db,
             })
         }
 
@@ -366,6 +367,9 @@ mod m466 {
                     "lim_thld_db" => s.lim_thld_db = num(k, v, 0.0, 20.0)?,
                     "lim_rls_s" => s.lim_rls_s = num(k, v, 0.1, 5.0)?,
                     "ds_hz" => s.ds_hz = num(k, v, 1000.0, 8000.0)?,
+                    // the deep settings (the XTM's, not on the panel)
+                    "comp_att_ms" => s.comp_att_ms = num(k, v, 0.1, 100.0)?,
+                    "knee_db" => s.knee_db = num(k, v, 0.0, 20.0)?,
                     _ => return Err(format!("M466 has no control '{k}'")),
                 }
             }
@@ -415,7 +419,8 @@ mod m467 {
 
         fn settings(&self) -> Value {
             let s = self.dsp.settings();
-            json!({"gate": s.gate, "thld_db": s.thld_db, "atten_db": s.atten_db, "rls_s": s.rls_s, "fast": s.fast, "comp_tie": s.comp_tie})
+            json!({"gate": s.gate, "thld_db": s.thld_db, "atten_db": s.atten_db, "rls_s": s.rls_s, "fast": s.fast, "comp_tie": s.comp_tie,
+                   "attack_ms": s.attack_ms, "hold_ms": s.hold_ms})
         }
 
         fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
@@ -428,6 +433,9 @@ mod m467 {
                     "atten_db" => s.atten_db = num(k, v, 0.0, 50.0)?,
                     "rls_s" => s.rls_s = num(k, v, 0.1, 5.0)?,
                     "comp_tie" => s.comp_tie = num(k, v, 0.0, 2.0)? as u8,
+                    // the deep settings (the XTM's, not on the panel)
+                    "attack_ms" => s.attack_ms = num(k, v, 0.05, 50.0)?,
+                    "hold_ms" => s.hold_ms = num(k, v, 0.0, 2000.0)?,
                     _ => return Err(format!("M467 has no control '{k}'")),
                 }
             }
