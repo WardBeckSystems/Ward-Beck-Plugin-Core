@@ -436,7 +436,10 @@ mod m406b {
 
         fn meters(&self) -> Value {
             let m = self.dsp.meters;
-            json!({"gr_db": m.gr_db, "lamp": m.lamp, "out_dbfs": m.out_dbfs})
+            // "vu": what the M406M meter beside it reads, as its VU / GR key says: the output (0 VU = −20 dBFS),
+            // or the gain reduction (0 = none, down the scale as it compresses); "comp": compressing 1 dB or more
+            let vu = if self.dsp.settings().meter_vu { m.out_dbfs + 20.0 } else { -m.gr_db };
+            json!({"gr_db": m.gr_db, "lamp": m.lamp, "out_dbfs": m.out_dbfs, "vu": vu, "comp": m.lamp && m.gr_db >= 1.0})
         }
     }
 }
