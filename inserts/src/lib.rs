@@ -53,6 +53,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M462A", name: "Equalizer Module", year: 1976, category: "FILTERS", make: || Box::new(eqs::M462AInsert::default()) },
     ModuleDef { id: "M462B", name: "Parametric EQ", year: 1974, category: "FILTERS", make: || Box::new(eqs::M462BInsert::default()) },
     ModuleDef { id: "M466", name: "Compressor - Limiter", year: 1976, category: "DYNAMICS", make: || Box::new(m466::Insert::default()) },
+    ModuleDef { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
     ModuleDef { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
 ];
 
@@ -382,6 +383,60 @@ mod m466 {
             let m = self.dsp.meters;
             json!({"comp_gr_db": m.comp_gr_db, "lim_gr_db": m.lim_gr_db, "led6": m.led6, "led12": m.led12,
                    "comp_led": m.comp_led, "lim_led": m.lim_led, "out_dbfs": m.out_dbfs})
+        }
+    }
+}
+
+/// M406B Compressor/Limiter (MODULES.DYNAMICS.M406B): switch positions (THRESHOLD 0 … 10 = +8 … −12 dBm, COMPRESSION
+/// 0 … 4 = 2, 3, 5, 10:1, L, RECOVERY 0 … 4 = ¼ … 5 s, DE-ESS 0 … 4 = 0 … 8 dB); what they mean is read only.
+mod m406b {
+    use super::{flag, num, Dsp};
+    use serde_json::{json, Map, Value};
+    use wbs_m406b::dsp::{DE_ESS_DB, M406B, RECOVERY_S, SLOPES, THRESHOLD_DBM};
+
+    pub struct Insert {
+        rate: u32,
+        dsp: M406B,
+    }
+
+    impl Default for Insert {
+        fn default() -> Self {
+            Insert { rate: 48000, dsp: M406B::new(48000.0) }
+        }
+    }
+
+    impl Dsp for Insert {
+        rate_and_process!();
+
+        fn settings(&self) -> Value {
+            let s = self.dsp.settings();
+            json!({"insert": s.insert, "threshold": s.threshold, "slope": s.slope, "meter_vu": s.meter_vu,
+                "recovery": s.recovery, "de_ess": s.de_ess,
+                "threshold_dbm": THRESHOLD_DBM[s.threshold], "ratio": SLOPES[s.slope], "recovery_s": RECOVERY_S[s.recovery],
+                "de_ess_db": DE_ESS_DB[s.de_ess]})
+        }
+
+        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+            let mut s = self.dsp.settings();
+            for (k, v) in c {
+                match k.as_str() {
+                    "insert" => s.insert = flag(k, v)?,
+                    "meter_vu" => s.meter_vu = flag(k, v)?,
+                    "threshold" => s.threshold = num(k, v, 0.0, 10.0)? as usize,
+                    "slope" => s.slope = num(k, v, 0.0, 4.0)? as usize,
+                    "recovery" => s.recovery = num(k, v, 0.0, 4.0)? as usize,
+                    "de_ess" => s.de_ess = num(k, v, 0.0, 4.0)? as usize,
+                    "threshold_dbm" | "ratio" | "recovery_s" | "de_ess_db" => {} // read only
+                    _ => return Err(format!("M406B has no control '{k}'")),
+                }
+            }
+            self.dsp.set(s);
+            Ok(())
+        }
+
+        fn meters(&self) -> Value {
+            let m = self.dsp.meters;
+            json!({"gr_db": m.gr_db, "lamp": m.lamp, "out_dbfs": m.out_dbfs})
         }
     }
 }
