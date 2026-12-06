@@ -48,6 +48,7 @@ pub struct ModuleDef {
 pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M404", name: "Hi-Lo Pass Equalizer", year: 1968, category: "FILTERS", make: || Box::new(filters::M404Insert::default()) },
     ModuleDef { id: "M464", name: "High Pass Low Pass Filter", year: 1976, category: "FILTERS", make: || Box::new(filters::M464Insert::default()) },
+    ModuleDef { id: "M402B", name: "Effects Equalizer", year: 1970, category: "FILTERS", make: || Box::new(filters::M402BInsert::default()) },
     ModuleDef { id: "M462", name: "Equalizer", year: 1974, category: "FILTERS", make: || Box::new(eqs::M462Insert::default()) },
     ModuleDef { id: "M462A", name: "Equalizer Module", year: 1976, category: "FILTERS", make: || Box::new(eqs::M462AInsert::default()) },
     ModuleDef { id: "M462B", name: "Parametric EQ", year: 1974, category: "FILTERS", make: || Box::new(eqs::M462BInsert::default()) },
@@ -450,7 +451,7 @@ mod m467 {
     }
 }
 
-/// The M464 and M404 cut filters (MODULES.FILTERS.M464, M404): switch positions 0 … 10.
+/// The M464 and M404 cut filters and the M402B (MODULES.FILTERS.M464, M404, M402B): switch positions.
 mod filters {
     use super::{flag, num, Dsp};
     use serde_json::{json, Map, Value};
@@ -484,6 +485,53 @@ mod filters {
                     "hf" => s.hf = num(k, v, 0.0, 10.0)? as usize,
                     "lf_hz" | "hf_hz" => {} // read only: what the position is
                     _ => return Err(format!("M464 has no control '{k}'")),
+                }
+            }
+            self.dsp.set(s);
+            Ok(())
+        }
+
+        fn meters(&self) -> Value {
+            json!({})
+        }
+    }
+
+    /// The M402B Effects Equalizer: HF, PRES and LF switches (0 … 10, 5 = 0 dB), the PRES and LF bar knobs (0 … 4,
+    /// LF 4 = OFF) and LF CUT; the dB and Hz each position means are read only.
+    pub struct M402BInsert {
+        rate: u32,
+        dsp: wbs_m402b::dsp::M402B,
+    }
+
+    impl Default for M402BInsert {
+        fn default() -> Self {
+            M402BInsert { rate: 48000, dsp: wbs_m402b::dsp::M402B::new(48000.0) }
+        }
+    }
+
+    impl Dsp for M402BInsert {
+        rate_and_process!();
+
+        fn settings(&self) -> Value {
+            use wbs_m402b::dsp::{HF_LF_DB, LF_HZ, LF_OFF, PRES_DB, PRES_HZ};
+            let s = self.dsp.settings();
+            json!({"hf": s.hf, "pres": s.pres, "pres_f": s.pres_f, "lf": s.lf, "lf_f": s.lf_f, "lf_cut": s.lf_cut,
+                "hf_db": HF_LF_DB[s.hf], "pres_db": PRES_DB[s.pres], "pres_hz": PRES_HZ[s.pres_f], "lf_db": HF_LF_DB[s.lf],
+                "lf_hz": if s.lf_f == LF_OFF { Value::Null } else { json!(LF_HZ[s.lf_f]) }})
+        }
+
+        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+            let mut s = self.dsp.settings();
+            for (k, v) in c {
+                match k.as_str() {
+                    "hf" => s.hf = num(k, v, 0.0, 10.0)? as usize,
+                    "pres" => s.pres = num(k, v, 0.0, 10.0)? as usize,
+                    "pres_f" => s.pres_f = num(k, v, 0.0, 4.0)? as usize,
+                    "lf" => s.lf = num(k, v, 0.0, 10.0)? as usize,
+                    "lf_f" => s.lf_f = num(k, v, 0.0, 4.0)? as usize,
+                    "lf_cut" => s.lf_cut = flag(k, v)?,
+                    "hf_db" | "pres_db" | "pres_hz" | "lf_db" | "lf_hz" => {} // read only
+                    _ => return Err(format!("M402B has no control '{k}'")),
                 }
             }
             self.dsp.set(s);

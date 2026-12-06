@@ -6,7 +6,7 @@ name = "wbs-inserts"
 version = "0.1.0"
 edition = "2021"
 license = "LicenseRef-Ward-Beck"
-description = "Ward-Beck module DSPs (M404, M462, M462A, M462B, M464, M466, M467) as chained inserts with JSON settings"
+description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M467) as chained inserts with JSON settings"
 publish = false
 
 [dependencies]
@@ -18,4 +18,5 @@ wbs-m462 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462-Equa
 wbs-m462a = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module", default-features = false }
 wbs-m462b = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module", default-features = false }
 wbs-m464 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter", default-features = false }
+wbs-m402b = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Effects-Equalizer", default-features = false }
 wbs-m404 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer", default-features = false }
