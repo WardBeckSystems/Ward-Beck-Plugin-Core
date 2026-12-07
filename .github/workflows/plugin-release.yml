@@ -92,9 +92,18 @@ jobs:
       - name: Zip
         run: |
           curl -fsSL https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/main/LICENSE-PLUGINS.txt -o LICENSE.txt
+          # the uninstaller for this OS (Plugin-Core uninstall/), filled in for this plug-in
+          code=$(echo ${{ inputs.crate }} | sed 's/^wbs-//' | tr a-z A-Z)
+          mkdir -p un; raw=https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/main/uninstall
+          case "$RUNNER_OS" in
+            Windows) for f in uninstall.ps1 uninstall.cmd; do curl -fsSL "$raw/$f" -o "un/$f"; done ;;
+            macOS)   curl -fsSL "$raw/uninstall.sh" -o un/uninstall.command ;;
+            *)       curl -fsSL "$raw/uninstall.sh" -o un/uninstall.sh ;;
+          esac
+          for f in un/*; do sed -i.bak "s/@CRATE@/${{ inputs.crate }}/g; s/@NAME@/WBS $code/g" "$f"; rm -f "$f.bak"; chmod +x "$f"; done
           z() {  # z <zip> <dir> <item>
             if [ "$RUNNER_OS" = Windows ]; then (cd "$2" && 7z a -tzip "$1" "$3" >/dev/null) ; else (cd "$2" && zip -qry "$1" "$3"); fi
-            if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip "$1" LICENSE.txt >/dev/null; else zip -qj "$1" LICENSE.txt; fi
+            if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip "$1" LICENSE.txt >/dev/null; (cd un && 7z a -tzip "$1" * >/dev/null); else zip -qj "$1" LICENSE.txt un/*; fi
           }
           here=$PWD
           for f in ${{ inputs.crate }}.vst3 ${{ inputs.crate }}.clap; do
@@ -122,6 +131,7 @@ jobs:
           ls -l dist
           notes="Ward-Beck ${{ inputs.crate }}: free, nothing locked (no licence key, no iLok, no activation). VST3, CLAP and a standalone application for Windows (x86_64), macOS (universal: Intel and Apple silicon) and Linux (x86_64).
           Unzip into your plug-in folder: VST3 → C:\\Program Files\\Common Files\\VST3, /Library/Audio/Plug-Ins/VST3, ~/.vst3; CLAP → …\\Common Files\\CLAP, /Library/Audio/Plug-Ins/CLAP, ~/.clap.
+          To remove it: the uninstaller in each zip (uninstall.cmd on Windows, uninstall.command on macOS, bash uninstall.sh on Linux).
           macOS builds are not notarised yet: if macOS blocks the plug-in, run xattr -dr com.apple.quarantine on it.
           All Ward-Beck plugins: https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core#plugins"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
