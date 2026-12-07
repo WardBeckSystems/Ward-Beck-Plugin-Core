@@ -3,7 +3,7 @@
 # and chains of them by name. Shared by every host: the XTM (in the browser, through web-dsp/), the Audio Tap.
 [package]
 name = "wbs-inserts"
-version = "2.4.0"
+version = "2.5.0"
 edition = "2021"
 license = "LicenseRef-Ward-Beck"
 description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M406B, M467) as chained inserts with JSON settings"

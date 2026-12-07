@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
 [package]
 name = "wbs-mxl"
-version = "2.4.0"
+version = "2.5.0"
 edition = "2021"
 license = "LicenseRef-Ward-Beck"
 description = "MXL (EBU DMF) flows for Ward-Beck plugins: write a plugin's audio into an MXL flow, read any flow back; byte-compatible with libmxl and the Ward-Beck Audio Tap"
