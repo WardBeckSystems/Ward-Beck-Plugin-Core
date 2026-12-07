@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+// Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
 //! The Ward-Beck module DSPs as inserts: each module's own DSP crate (MODULES.<CATEGORY>.<Mxxx>/SOFTWARE/plugin,
 //! the crate that also builds its VST3 / CLAP) behind one face, settings and meters as JSON, chained by name.
 //!

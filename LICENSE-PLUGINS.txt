@@ -1,6 +1,6 @@
 Ward-Beck plugins: free
 
-Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
 
 The Ward-Beck module plugins (VST3, CLAP, AAX and the standalone applications) are free:
 
@@ -8,7 +8,7 @@ The Ward-Beck module plugins (VST3, CLAP, AAX and the standalone applications) a
   - Nothing is locked: no licence key, no iLok, no activation, no account, no internet connection.
   - Share the unmodified downloads freely. Do not sell them.
 
-They are provided as they are, without warranty of any kind. Ward-Beck Systems is not liable for any damage
+They are provided as they are, without warranty of any kind. Tony Kuzub is not liable for any damage
 arising from their use.
 
 The AAX plug-ins carry Avid's required digital signature only (PACE code signing, no copy protection).
