@@ -4,7 +4,7 @@
 #   cargo run --release -p wbs-mxl-bridge --features standalone --bin wbs-mxl-bridge-standalone
 [package]
 name = "wbs-mxl-bridge"
-version = "2.5.0"
+version = "2.5.6"
 edition = "2021"
 license = "LicenseRef-Ward-Beck"
 description = "Ward-Beck MXL Bridge: SEND the track into an MXL flow, RETURN any MXL flow into the track"
