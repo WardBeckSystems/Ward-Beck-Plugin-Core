@@ -2716,7 +2716,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-inserts"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "serde_json",
  "wbs-m402b",
@@ -2768,7 +2768,7 @@ version = "0.1.0"
 
 [[package]]
 name = "wbs-mxl"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "memmap2",
  "serde_json",
@@ -2776,7 +2776,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-mxl-bridge"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "nih_plug",
  "wbs-mxl",
@@ -2785,7 +2785,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-panel"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "nih_plug",
  "nih_plug_egui",
@@ -2793,7 +2793,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-web-dsp"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "serde_json",
  "wbs-inserts",
@@ -3214,7 +3214,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "2.4.0"
 dependencies = [
  "nih_plug_xtask",
 ]
