@@ -219,46 +219,56 @@ fn num(k: &str, v: &Value, lo: f32, hi: f32) -> Result<f32, String> {
 }
 
 /// The preamp in front of every module and the trim after it (user, 2026-12-04: "the deep deep settings … pre amp
-/// with gain and overdrive"): GAIN into the module, DRIVE a soft clip (tanh(k·x) / tanh(k), k = 10 × drive: none
-/// at 0, its full-scale peak kept), OUTPUT after the module. At their defaults (0 dB, 0 %, 0 dB) the audio is
-/// untouched. Its settings sit beside the module's own: `pre_gain_db` −20 … +40, `pre_drive` 0 … 100, `out_db` −20 … +20.
+/// with gain and overdrive"; 2026-12-06: "two drives, input drive and output drive"): GAIN into the module, DRIVE IN
+/// a soft clip (tanh(k·x) / tanh(k), k = 10 × drive: none at 0, its full-scale peak kept) before it, DRIVE OUT the same
+/// soft clip after it, then OUTPUT. At their defaults (0 dB, 0 %, 0 %, 0 dB) the audio is untouched. Its settings sit
+/// beside the module's own: `pre_gain_db` −20 … +40, `pre_drive` 0 … 100, `out_drive` 0 … 100, `out_db` −20 … +20.
 pub struct Pre {
     inner: Box<dyn Dsp>,
     gain_db: f32,
     drive: f32,
+    out_drive: f32,
     out_db: f32,
 }
 
-const PRE_KEYS: [&str; 3] = ["pre_gain_db", "pre_drive", "out_db"];
+const PRE_KEYS: [&str; 4] = ["pre_gain_db", "pre_drive", "out_drive", "out_db"];
+
+/// the soft clip both drives use: tanh(k·x) / tanh(k), k = drive % / 10 (none at 0)
+fn soft_clip(chans: &mut [&mut [f32]], gain: f32, drive: f32) {
+    let k = drive / 10.0;
+    let norm = if k > 0.0 { 1.0 / k.tanh() } else { 1.0 };
+    for c in chans.iter_mut() {
+        for x in c.iter_mut() {
+            let y = *x * gain;
+            *x = if k > 0.0 { (k * y).tanh() * norm } else { y };
+        }
+    }
+}
 
 impl Pre {
     pub fn new(inner: Box<dyn Dsp>) -> Pre {
-        Pre { inner, gain_db: 0.0, drive: 0.0, out_db: 0.0 }
+        Pre { inner, gain_db: 0.0, drive: 0.0, out_drive: 0.0, out_db: 0.0 }
     }
 
     fn front(&self, chans: &mut [&mut [f32]]) {
         if self.gain_db == 0.0 && self.drive == 0.0 {
             return;
         }
-        let g = 10f32.powf(self.gain_db / 20.0);
-        let k = self.drive / 10.0; // 0 … 100 % → 0 … 10
-        let norm = if k > 0.0 { 1.0 / k.tanh() } else { 1.0 };
-        for c in chans.iter_mut() {
-            for x in c.iter_mut() {
-                let y = *x * g;
-                *x = if k > 0.0 { (k * y).tanh() * norm } else { y };
-            }
-        }
+        soft_clip(chans, 10f32.powf(self.gain_db / 20.0), self.drive);
     }
 
     fn back(&self, chans: &mut [&mut [f32]]) {
-        if self.out_db == 0.0 {
+        if self.out_db == 0.0 && self.out_drive == 0.0 {
             return;
         }
+        // DRIVE OUT, then the OUTPUT trim
+        soft_clip(chans, 1.0, self.out_drive);
         let g = 10f32.powf(self.out_db / 20.0);
-        for c in chans.iter_mut() {
-            for x in c.iter_mut() {
-                *x *= g;
+        if g != 1.0 {
+            for c in chans.iter_mut() {
+                for x in c.iter_mut() {
+                    *x *= g;
+                }
             }
         }
     }
@@ -283,6 +293,7 @@ impl Dsp for Pre {
         if let Value::Object(m) = &mut v {
             m.insert("pre_gain_db".into(), json!(self.gain_db));
             m.insert("pre_drive".into(), json!(self.drive));
+            m.insert("out_drive".into(), json!(self.out_drive));
             m.insert("out_db".into(), json!(self.out_db));
         }
         v
@@ -291,6 +302,7 @@ impl Dsp for Pre {
         // the preamp's own first (checked before anything changes), the rest to the module
         let gain = c.get("pre_gain_db").map(|v| num("pre_gain_db", v, -20.0, 40.0)).transpose()?;
         let drive = c.get("pre_drive").map(|v| num("pre_drive", v, 0.0, 100.0)).transpose()?;
+        let out_drive = c.get("out_drive").map(|v| num("out_drive", v, 0.0, 100.0)).transpose()?;
         let out = c.get("out_db").map(|v| num("out_db", v, -20.0, 20.0)).transpose()?;
         let rest: Map<String, Value> = c.iter().filter(|(k, _)| !PRE_KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
         if !rest.is_empty() {
@@ -298,6 +310,7 @@ impl Dsp for Pre {
         }
         if let Some(g) = gain { self.gain_db = g; }
         if let Some(d) = drive { self.drive = d; }
+        if let Some(d) = out_drive { self.out_drive = d; }
         if let Some(o) = out { self.out_db = o; }
         Ok(())
     }
