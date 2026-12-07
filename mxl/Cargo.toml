@@ -1,7 +1,7 @@
 # Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
 [package]
 name = "wbs-mxl"
-version = "2.5.6"
+version = "26.12.7"
 edition = "2021"
 license = "LicenseRef-Ward-Beck"
 description = "MXL (EBU DMF) flows for Ward-Beck plugins: write a plugin's audio into an MXL flow, read any flow back; byte-compatible with libmxl and the Ward-Beck Audio Tap"
