@@ -66,7 +66,7 @@ impl Cap {
             Cap::Yellow => [c(0xff, 0xea, 0x4d), c(0xe5, 0xb8, 0x00), c(0x9c, 0x7a, 0x00), c(0x18, 0x1b, 0x1e)],
             Cap::Amber => [c(0xff, 0xbf, 0x5a), c(0xe8, 0x8a, 0x00), c(0x9c, 0x5a, 0x00), c(0x18, 0x1b, 0x1e)],
             Cap::Red => [c(0xff, 0x66, 0x4d), c(0xd9, 0x32, 0x18), c(0x87, 0x19, 0x08), Color32::WHITE],
-            Cap::Black => [c(0x48, 0x4d, 0x54), c(0x20, 0x23, 0x27), c(0x0e, 0x10, 0x12), Color32::WHITE],
+            Cap::Black => [c(0x4d, 0x52, 0x5a), c(0x22, 0x25, 0x2a), c(0x10, 0x12, 0x15), c(0xf3, 0xf5, 0xf8)],
             Cap::White => [c(0xff, 0xff, 0xff), c(0xdc, 0xe0, 0xe4), c(0x9d, 0xa3, 0xa9), c(0x18, 0x1b, 0x1e)],
         }
     }
@@ -103,6 +103,23 @@ impl Led {
 pub enum Size {
     Large,
     Small,
+}
+
+/// How a knob is drawn (`Face::dial`): `arc` its travel in degrees from 12 o'clock (the scale's 0 … 1), `wing` the
+/// winged outer ring of a concentric switch, `on_ring` the small knob on it, `legend_r` the legends' radius (drawing
+/// units: an `on_ring` knob's scale sits outside its ring), `small` the legends a size down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dial {
+    pub arc: (f32, f32),
+    pub wing: bool,
+    pub on_ring: bool,
+    pub legend_r: Option<f32>,
+    pub small: bool,
+}
+impl Default for Dial {
+    fn default() -> Self {
+        Dial { arc: (-135.0, 135.0), wing: false, on_ring: false, legend_r: None, small: false }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -393,13 +410,43 @@ impl Face {
         scale: &[(f32, &str)],
         ticks: usize,
     ) -> Response {
+        self.dial(ui, setter, param, x, y, size, cap, scale, ticks, Dial::default())
+    }
+
+    /// A knob drawn after the 400-series style guide (2026-12-07, the XTM's docs/DESIGN.md): moulded black Bakelite
+    /// lit from the top left, no flutes. Plain: base, stepped bevel (0.8), raised cap (0.68), a white index line from
+    /// the centre to the cap's edge. `Dial::wing`: the winged outer ring of a concentric switch, a tapered tab each
+    /// side, the white pointer on the reading one, a recessed collar (0.7) for the small knob on it. `Dial::on_ring`:
+    /// that small knob, its cap alone (draw it after its ring: it takes the pointer over the ring's middle).
+    #[allow(clippy::too_many_arguments)]
+    pub fn dial<P: Param>(
+        &self,
+        ui: &mut Ui,
+        setter: &ParamSetter,
+        param: &P,
+        x: f32,
+        y: f32,
+        size: Size,
+        cap: Cap,
+        scale: &[(f32, &str)],
+        ticks: usize,
+        o: Dial,
+    ) -> Response {
         let c = self.p(x, y);
-        let (skirt, inner, capr, tick_r, legend_r, font) = match size {
-            Size::Large => (29.0, 23.0, 21.0, 32.0, 44.0, 10.0),
-            Size::Small => (21.0, 16.5, 14.5, 22.0, 32.0, 9.5),
+        let (skirt, tick_r, legend_r, font) = match size {
+            Size::Large => (29.0, 32.0, 44.0, 10.0),
+            Size::Small => (21.0, 22.0, 32.0, 9.5),
         };
+        // the small knob on a ring is its cap: a little over half the ring
+        let skirt = if o.on_ring { skirt * 0.523 } else { skirt };
+        let (tick_r, legend_r) = match o.legend_r {
+            Some(r) => (r - 12.0, r),
+            None => (tick_r, legend_r),
+        };
+        let font = if o.small { font * 0.85 } else { font };
         let id = ui.id().with(param.name());
-        let resp = ui.interact(Rect::from_center_size(c, Vec2::splat(self.s(skirt * 2.2))), id, Sense::click_and_drag());
+        let hit = if o.on_ring { skirt * 2.0 } else { skirt * 2.2 };
+        let resp = ui.interact(Rect::from_center_size(c, Vec2::splat(self.s(hit))), id, Sense::click_and_drag());
         let norm = param.modulated_normalized_value();
         if resp.drag_started() {
             setter.begin_set_parameter(param);
@@ -431,9 +478,10 @@ impl Face {
         }
 
         let p = ui.painter();
-        let ang = |n: f32| (-135.0 + 270.0 * n).to_radians(); // 0 = straight up, clockwise
+        let (a0, a1) = o.arc;
+        let ang = |n: f32| (a0 + (a1 - a0) * n).to_radians(); // 0 = straight up, clockwise
         let dir = |a: f32| Vec2::new(a.sin(), -a.cos());
-        // Scale: ticks, then the legends
+        // Scale: ticks, then the legends (a true minus sign)
         let st = Stroke::new(self.s(1.2), ink::TICK);
         if ticks > 1 {
             for i in 0..ticks {
@@ -442,23 +490,49 @@ impl Face {
             }
         }
         for (n, s) in scale {
-            p.text(c + dir(ang(*n)) * self.s(legend_r), Align2::CENTER_CENTER, *s, FontId::proportional(self.s(font)), ink::TINY);
+            let s = s.strip_prefix('-').map_or_else(|| s.to_string(), |r| format!("−{r}"));
+            p.text(c + dir(ang(*n)) * self.s(legend_r), Align2::CENTER_CENTER, s, FontId::proportional(self.s(font)), ink::TINY);
         }
-        // Skirt with its flutes, then the coloured cap and its pointer line
-        shadow(p, c, self.s(skirt), self.scale);
         let cc = Color32::from_rgb;
-        radial(p, c, self.s(skirt), &[(0.0, cc(0x3b, 0x40, 0x46)), (0.7, cc(0x1b, 0x1e, 0x21)), (1.0, cc(0x0c, 0x0e, 0x10))], Vec2::new(-0.2, -0.3));
-        p.circle_stroke(c, self.s(skirt), Stroke::new(self.s(1.5), cc(0x09, 0x0a, 0x0b)));
-        let flutes = if size == Size::Large { 16 } else { 8 };
-        for i in 0..flutes {
-            let d = dir(i as f32 / flutes as f32 * std::f32::consts::TAU + ang(norm));
-            p.line_segment([c + d * self.s(inner), c + d * self.s(skirt)], Stroke::new(self.s(2.0), ink::DARK));
-        }
-        p.circle_filled(c, self.s(inner), cc(0x18, 0x1b, 0x1e));
+        let a = ang(norm);
+        let d = dir(a);
+        let r = self.s(skirt);
         let [hi, body, edge, pointer] = cap.colours();
-        radial(p, c, self.s(capr), &[(0.0, hi), (0.65, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
-        let d = dir(ang(norm));
-        p.line_segment([c + d * self.s(capr * 0.24), c + d * self.s(capr)], Stroke::new(self.s(2.4), pointer));
+        let hilite = Stroke::new(self.s(0.75), Color32::from_rgba_unmultiplied(0x5a, 0x5f, 0x66, 0x80));
+        if o.on_ring {
+            radial(p, c, r, &[(0.0, hi), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
+            p.circle_stroke(c, r, Stroke::new(self.s(1.5), cc(0x0a, 0x0b, 0x0d)));
+            p.circle_stroke(c, r * 0.96, hilite);
+            p.line_segment([c, c + d * r * 0.9], Stroke::new(self.s(2.6), pointer));
+            return resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()));
+        }
+        shadow(p, c, r, self.scale);
+        if o.wing {
+            // the tabs (the guide's 200-unit knob: skirt 68, a tab ±8 at 84 to ±5 at 56), turned with the ring
+            let side = Vec2::new(d.y * -1.0, d.x); // across the tab
+            let tab = |k: f32| {
+                let pt = |w: f32, l: f32| c + d * (l * k * r) + side * (w * r);
+                vec![pt(-0.118, 1.235), pt(0.118, 1.235), pt(0.074, 0.824), pt(-0.074, 0.824)]
+            };
+            for k in [1.0, -1.0] {
+                p.add(egui::Shape::convex_polygon(tab(k), cc(0x2a, 0x2d, 0x32), Stroke::new(self.s(1.2), cc(0x09, 0x0a, 0x0c))));
+            }
+            p.line_segment([c + d * r * 0.868, c + d * r * 1.206], Stroke::new(self.s(2.2), cc(0xf3, 0xf5, 0xf8)));
+            p.line_segment([c - d * r * 0.868, c - d * r * 1.206], Stroke::new(self.s(1.2), cc(0x48, 0x4b, 0x52)));
+        }
+        radial(p, c, r, &[(0.0, cc(0x3c, 0x40, 0x47)), (0.65, cc(0x1d, 0x1f, 0x23)), (1.0, cc(0x0b, 0x0c, 0x0e))], Vec2::new(-0.2, -0.3));
+        p.circle_stroke(c, r, Stroke::new(self.s(1.5), cc(0x08, 0x09, 0x0b)));
+        p.circle_stroke(c, r * 0.972, hilite);
+        if o.wing {
+            p.circle_filled(c, r * 0.705, cc(0x14, 0x16, 0x19));
+            p.circle_stroke(c, r * 0.705, Stroke::new(self.s(1.2), cc(0x09, 0x0a, 0x0c)));
+        } else {
+            p.circle_filled(c, r * 0.8, cc(0x14, 0x16, 0x19));
+            p.circle_stroke(c, r * 0.8, Stroke::new(self.s(1.2), cc(0x09, 0x0a, 0x0c)));
+            radial(p, c, r * 0.68, &[(0.0, hi), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
+            p.circle_stroke(c, r * 0.66, hilite);
+            p.line_segment([c, c + d * r * 0.66], Stroke::new(self.s(2.4), pointer));
+        }
         resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()))
     }
 
