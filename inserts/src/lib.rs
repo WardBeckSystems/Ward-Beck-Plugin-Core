@@ -55,6 +55,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M466", name: "Compressor - Limiter", year: 1976, category: "DYNAMICS", make: || Box::new(m466::Insert::default()) },
     ModuleDef { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
     ModuleDef { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
+    ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
 ];
 
 pub fn modules_json() -> Value {
@@ -335,6 +336,9 @@ macro_rules! rate_and_process {
         }
     };
 }
+
+/// M466S Noise Reduction (spectral, its own file).
+mod m466s;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
 mod m466 {
