@@ -289,14 +289,22 @@ impl Face {
         }
     }
 
+    /// A mini black Robertson cheese head in an aluminium-edged hole, as the XTM's modules (`--wbs-screw`): never
+    /// Phillips or slotted (Ward-Beck is Canadian). The square recess turned a little, as a driven screw sits.
     pub fn screw(&self, p: &Painter, x: f32, y: f32) {
         let c = self.p(x, y);
-        p.circle(c, self.s(10.5), Color32::from_rgb(0x11, 0x13, 0x15), Stroke::new(1.0, Color32::from_rgb(0x45, 0x4b, 0x52)));
-        p.circle(c, self.s(7.5), Color32::from_rgb(0x2c, 0x31, 0x36), Stroke::new(1.2, Color32::from_rgb(0x68, 0x70, 0x78)));
-        let k = self.s(5.0);
-        let st = Stroke::new(self.s(1.8), ink::DARK);
-        p.line_segment([c - Vec2::new(k, 0.0), c + Vec2::new(k, 0.0)], st);
-        p.line_segment([c - Vec2::new(0.0, k), c + Vec2::new(0.0, k)], st);
+        let k = self.s(10.5) / 8.4; // the XTM screw's 18-unit drawing, its rim 8.4
+        let cc = Color32::from_rgb;
+        radial(p, c, 8.4 * k, &[(0.0, cc(0xee, 0xf0, 0xf2)), (0.5, cc(0xa9, 0xaf, 0xb5)), (1.0, cc(0xd7, 0xdb, 0xdf))], Vec2::new(-0.3, -0.3));
+        p.circle_filled(c, 6.9 * k, cc(0x05, 0x06, 0x07));
+        radial(p, c, 6.0 * k, &[(0.0, cc(0x4a, 0x50, 0x56)), (0.6, cc(0x1b, 0x1e, 0x21)), (1.0, cc(0x0b, 0x0c, 0x0d))], Vec2::new(-0.3, -0.35));
+        let (sn, cs) = 14f32.to_radians().sin_cos();
+        let rot = |u: f32, v: f32| c + Vec2::new(u * cs - v * sn, u * sn + v * cs) * k;
+        let h = 1.9;
+        p.add(egui::Shape::convex_polygon(vec![rot(-h, -h), rot(h, -h), rot(h, h), rot(-h, h)], Color32::BLACK, Stroke::NONE));
+        // the lit inner edge of the recess, bottom right
+        p.line_segment([rot(h, -1.6), rot(h, h)], Stroke::new(0.4 * k, cc(0x5b, 0x62, 0x68)));
+        p.line_segment([rot(h, h), rot(-1.6, h)], Stroke::new(0.4 * k, cc(0x5b, 0x62, 0x68)));
     }
 
     /// Level lettering centred on (x, y).
