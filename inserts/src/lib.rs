@@ -56,6 +56,10 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
     ModuleDef { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
     ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
+    ModuleDef { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
+    ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
+    ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
+    ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
 ];
 
 pub fn modules_json() -> Value {
@@ -339,6 +343,9 @@ macro_rules! rate_and_process {
 
 /// M466S Noise Reduction (spectral, its own file).
 mod m466s;
+mod reverb;
+mod delay;
+mod rma404;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
 mod m466 {

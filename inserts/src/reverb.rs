@@ -1,0 +1,201 @@
+// Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
+//! The REVERB rack's two reverbs and their remotes (user, 2026-12-09: "a new rack of Processors. inside there will be
+//! RBX30 this is a stereo remote control for a LEFT and right … a reverb remote for BX20 and then another for REMT
+//! that is a plate reverb that has a long and short button").
+//!
+//! RBX30: a stereo spring. Each side its own tank: the dry signal through a chain of eight steep allpasses (the
+//! spring's dispersion, its chirp), then four damped feedback combs and two allpasses (Schroeder–Moorer), rolled off
+//! above 4.5 kHz as a spring is. DECAY LEFT and RIGHT (2 … 4.5 s, the remote's two knobs) each tank's T60: a comb of
+//! delay d samples feeds back g = 10^(−3·d / (T60·fs)), so every comb falls 60 dB in T60.
+//!
+//! REMT: a plate. Eight damped combs and four allpasses a side, denser and brighter (damping above 9 kHz), the right
+//! side's delays spread 23 samples from the left's for width. LONG / SHORT (the remote's two keys) its T60: 4.5 / 1.8 s.
+//!
+//! Both: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
+//! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level).
+
+use super::{flag, num, Dsp};
+use serde_json::{json, Map, Value};
+
+struct Comb { buf: Vec<f32>, i: usize, lp: f32, g: f32, damp: f32 }
+impl Comb {
+    fn new(n: usize, damp: f32) -> Comb { Comb { buf: vec![0.0; n.max(1)], i: 0, lp: 0.0, g: 0.0, damp } }
+    fn tune(&mut self, t60: f32, fs: f32) { self.g = 10f32.powf(-3.0 * self.buf.len() as f32 / (t60 * fs)); }
+    #[inline]
+    fn run(&mut self, x: f32) -> f32 {
+        let y = self.buf[self.i];
+        self.lp = y + self.damp * (self.lp - y);
+        self.buf[self.i] = x + self.lp * self.g;
+        self.i = (self.i + 1) % self.buf.len();
+        y
+    }
+}
+struct Allpass { buf: Vec<f32>, i: usize, g: f32 }
+impl Allpass {
+    fn new(n: usize, g: f32) -> Allpass { Allpass { buf: vec![0.0; n.max(1)], i: 0, g } }
+    #[inline]
+    fn run(&mut self, x: f32) -> f32 {
+        let b = self.buf[self.i];
+        let v = x + self.g * b;
+        self.buf[self.i] = v;
+        self.i = (self.i + 1) % self.buf.len();
+        b - self.g * v
+    }
+}
+
+/// One side's tank: dispersion (spring only), combs, allpasses, a tone roll-off.
+struct Tank { disp: Vec<Allpass>, combs: Vec<Comb>, aps: Vec<Allpass>, tone: f32, lp: f32 }
+impl Tank {
+    fn new(fs: f32, plate: bool, spread: usize) -> Tank {
+        let k = fs / 44100.0;
+        let n = |v: usize| ((v + spread) as f32 * k) as usize;
+        let (combs, aps): (&[usize], &[usize]) =
+            if plate { (&[1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], &[556, 441, 341, 225]) } else { (&[1309, 1451, 1613, 1777], &[389, 167]) };
+        let damp = if plate { (-2.0 * std::f32::consts::PI * 9000.0 / fs).exp() * 0.35 } else { (-2.0 * std::f32::consts::PI * 4500.0 / fs).exp() * 0.6 };
+        Tank {
+            disp: if plate { Vec::new() } else { (0..8).map(|j| Allpass::new(((3 + j) as f32 * k) as usize, 0.62)).collect() },
+            combs: combs.iter().map(|&c| Comb::new(n(c), damp)).collect(),
+            aps: aps.iter().map(|&a| Allpass::new(n(a), 0.5)).collect(),
+            tone: (-2.0 * std::f32::consts::PI * if plate { 12000.0 } else { 4500.0 } / fs).exp(),
+            lp: 0.0,
+        }
+    }
+    fn tune(&mut self, t60: f32, fs: f32) { self.combs.iter_mut().for_each(|c| c.tune(t60, fs)); }
+    #[inline]
+    fn run(&mut self, x: f32) -> f32 {
+        let mut x = x * 0.25;
+        for a in &mut self.disp { x = a.run(x); }
+        let mut y = 0.0;
+        for c in &mut self.combs { y += c.run(x); }
+        y /= self.combs.len() as f32 / 4.0;
+        for a in &mut self.aps { y = a.run(y); }
+        self.lp = y + self.tone * (self.lp - y);
+        self.lp
+    }
+}
+
+pub struct Reverb {
+    plate: bool,
+    rate: u32,
+    tanks: Vec<Tank>,
+    insert: bool,
+    mix: f32,
+    /// RBX30: [left, right] T60; REMT: long or short
+    decay: [f32; 2],
+    long: bool,
+    tail: f32,
+}
+
+impl Reverb {
+    fn new(plate: bool) -> Reverb {
+        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, tail: 0.0 }
+    }
+    pub fn spring() -> Reverb { Reverb::new(false) }
+    pub fn plate() -> Reverb { Reverb::new(true) }
+    fn t60(&self, side: usize) -> f32 { if self.plate { if self.long { 4.5 } else { 1.8 } } else { self.decay[side.min(1)] } }
+    fn build(&mut self, chans: usize) {
+        let fs = self.rate as f32;
+        self.tanks = (0..chans).map(|c| Tank::new(fs, self.plate, if c % 2 == 1 { 23 } else { 0 })).collect();
+        self.retune();
+    }
+    fn retune(&mut self) {
+        let fs = self.rate as f32;
+        let t: Vec<f32> = (0..self.tanks.len()).map(|c| self.t60(c % 2)).collect();
+        self.tanks.iter_mut().zip(t).for_each(|(k, t)| k.tune(t, fs));
+    }
+}
+
+impl Dsp for Reverb {
+    fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
+        if sample_rate == 0 { return; }
+        if sample_rate != self.rate || self.tanks.len() != chans.len() { self.rate = sample_rate; self.build(chans.len()); }
+        if !self.insert { self.tail *= 0.5; return; }
+        let (wet, dry) = (self.mix / 100.0, 1.0 - 0.5 * self.mix / 100.0);
+        let mut peak = 0f32;
+        // a mono source (one channel) still gets both sides' tanks? no: each channel its own side, as wired
+        for (ch, t) in chans.iter_mut().zip(self.tanks.iter_mut()) {
+            for s in ch.iter_mut() {
+                let r = t.run(*s);
+                peak = peak.max(r.abs());
+                *s = *s * dry + r * wet;
+            }
+        }
+        self.tail = self.tail.max(peak) * 0.9 + peak * 0.1;
+    }
+    fn settings(&self) -> Value {
+        if self.plate { json!({"insert": self.insert, "mix": self.mix, "length": if self.long { 1 } else { 0 }}) }
+        else { json!({"insert": self.insert, "mix": self.mix, "decay_l": self.decay[0], "decay_r": self.decay[1]}) }
+    }
+    fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+        let id = if self.plate { "REMT" } else { "RBX30" };
+        for (k, v) in c {
+            match (k.as_str(), self.plate) {
+                ("insert", _) => self.insert = flag(k, v)?,
+                ("mix", _) => self.mix = num(k, v, 0.0, 100.0)?,
+                ("decay_l", false) => self.decay[0] = num(k, v, 2.0, 4.5)?,
+                ("decay_r", false) => self.decay[1] = num(k, v, 2.0, 4.5)?,
+                // LONG (1) or SHORT (0): the remote's two keys, one in at a time
+                ("length", true) => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
+                _ => return Err(format!("{id} has no control '{k}'")),
+            }
+        }
+        if self.rate > 0 { self.retune(); }
+        Ok(())
+    }
+    fn meters(&self) -> Value {
+        let db = if self.tail > 1e-6 { 20.0 * self.tail.log10() } else { -120.0 };
+        json!({"lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long})
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// T60 seconds of a tank's tail: an impulse in, the time the envelope takes to fall 60 dB from its peak.
+    fn t60_of(r: &mut Reverb, fs: u32) -> f32 {
+        let n = fs as usize * 7;
+        let mut l = vec![0f32; n];
+        let mut rr = vec![0f32; n];
+        l[0] = 1.0;
+        rr[0] = 1.0;
+        r.set(json!({"mix": 100.0}).as_object().unwrap()).unwrap();
+        r.process(fs, &mut [&mut l, &mut rr]);
+        let blk = fs as usize / 20;
+        let e: Vec<f32> = l.chunks(blk).map(|c| c.iter().map(|x| x * x).sum::<f32>()).collect();
+        let (pk_i, pk) = e.iter().enumerate().fold((0, 0f32), |a, (i, &v)| if v > a.1 { (i, v) } else { a });
+        let end = e.iter().enumerate().skip(pk_i).find(|(_, &v)| v < pk * 1e-6).map(|(i, _)| i).unwrap_or(e.len());
+        (end - pk_i) as f32 * blk as f32 / fs as f32
+    }
+
+    #[test]
+    fn decay_knobs_set_the_tail() {
+        let mut short = Reverb::spring();
+        short.set(json!({"decay_l": 2.0, "decay_r": 2.0}).as_object().unwrap()).unwrap();
+        let mut long = Reverb::spring();
+        long.set(json!({"decay_l": 4.5, "decay_r": 4.5}).as_object().unwrap()).unwrap();
+        let (a, b) = (t60_of(&mut short, 48000), t60_of(&mut long, 48000));
+        assert!(b > a * 1.6, "4.5 s rings longer than 2 s: {a} vs {b}");
+        assert!((1.2..3.2).contains(&a), "about 2 s: {a}");
+    }
+
+    #[test]
+    fn plate_long_and_short() {
+        let mut p = Reverb::plate();
+        let l = t60_of(&mut p, 48000);
+        let mut p = Reverb::plate();
+        p.set(json!({"length": 0}).as_object().unwrap()).unwrap();
+        let s = t60_of(&mut p, 48000);
+        assert!(l > s * 1.8, "LONG over SHORT: {l} vs {s}");
+        assert!(p.set(json!({"decay_l": 3.0}).as_object().unwrap()).is_err(), "the plate has no knobs");
+    }
+
+    #[test]
+    fn out_is_straight_through() {
+        let mut r = Reverb::spring();
+        r.set(json!({"insert": false}).as_object().unwrap()).unwrap();
+        let mut a = vec![0.5f32; 64];
+        r.process(48000, &mut [&mut a]);
+        assert!(a.iter().all(|&x| x == 0.5));
+    }
+}
