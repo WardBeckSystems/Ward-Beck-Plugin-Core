@@ -8,7 +8,9 @@
 //!          the output
 //!   M466D  de-esser: the compressor's detector through the DS-NG band (1 … 8 kHz), THLD, RANGE (its slope, 1.5 … 10:1);
 //!          the DS lamp
-//!   M466C  compressor: SENS, COMP THLD, SLOPE, RLS, MAKEUP; the COMP lamp
+//!   M466C  compressor: SENS, COMP THLD, SLOPE, RLS, MAKEUP; the COMP lamp; a VU with its GR / VU key (user, 2026-12-09:
+//!          "each the m466C need a meter as well the meter needs a switch for gain reductions and VU"): out, the
+//!          needle at −GR (0 = none, −10 = 10 dB off); in, the output
 //!
 //! All: INS (in / out). Meters as the M466's, and `vu` (the output, −20 … +3 on the VU, 0 VU = −20 dBFS).
 
@@ -48,7 +50,7 @@ impl M466Part {
         match self.part {
             Part::L => &["insert", "sens_db", "lim_thld_db", "lim_rls_s"],
             Part::D => &["insert", "ds_hz", "comp_thld_db", "slope", "comp_rls_s"],
-            Part::C => &["insert", "sens_db", "comp_thld_db", "slope", "comp_rls_s", "comp_att_ms", "knee_db"],
+            Part::C => &["insert", "sens_db", "comp_thld_db", "slope", "comp_rls_s", "comp_att_ms", "knee_db", "meter_vu"],
         }
     }
     fn has_makeup(&self) -> bool { self.part != Part::D }
@@ -87,7 +89,10 @@ impl Dsp for M466Part {
     fn meters(&self) -> Value {
         let mut m = self.inner.meters();
         m["out_dbfs"] = json!((self.out_dbfs * 10.0).round() / 10.0);
-        m["vu"] = json!(((self.out_dbfs + 20.0).clamp(-20.0, 3.0) * 10.0).round() / 10.0);
+        let out_vu = (self.out_dbfs + 20.0).clamp(-20.0, 3.0);
+        let gr_vu = -(m["comp_gr_db"].as_f64().unwrap_or(0.0) as f32).clamp(0.0, 20.0);
+        let vu = if self.part == Part::C && !self.inner.settings()["meter_vu"].as_bool().unwrap_or(false) { gr_vu } else { out_vu };
+        m["vu"] = json!((vu * 10.0).round() / 10.0);
         m
     }
 }
