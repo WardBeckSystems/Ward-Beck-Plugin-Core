@@ -7,7 +7,7 @@
 //!   M466L  limiter (50:1): SENS, LIMIT THLD, RLS, MAKEUP (0 … +20 dB after it); LIMIT 6 / 12 and LIM lamps, a VU on
 //!          the output
 //!   M466D  de-esser: the compressor's detector through the DS-NG band (1 … 8 kHz), THLD, RANGE (its slope, 1.5 … 10:1);
-//!          the DS lamp
+//!          the DS lamp; a VU reading what it takes off
 //!   M466C  compressor: SENS, COMP THLD, SLOPE, RLS, MAKEUP; the COMP lamp; a VU with its GR / VU key (user, 2026-12-09:
 //!          "each the m466C need a meter as well the meter needs a switch for gain reductions and VU"): out, the
 //!          needle at −GR (0 = none, −10 = 10 dB off); in, the output
@@ -91,7 +91,12 @@ impl Dsp for M466Part {
         m["out_dbfs"] = json!((self.out_dbfs * 10.0).round() / 10.0);
         let out_vu = (self.out_dbfs + 20.0).clamp(-20.0, 3.0);
         let gr_vu = -(m["comp_gr_db"].as_f64().unwrap_or(0.0) as f32).clamp(0.0, 20.0);
-        let vu = if self.part == Part::C && !self.inner.settings()["meter_vu"].as_bool().unwrap_or(false) { gr_vu } else { out_vu };
+        // M466C: its GR / VU key; M466D: what it takes off (its VU reads gain reduction); M466L: the output
+        let vu = match self.part {
+            Part::C if !self.inner.settings()["meter_vu"].as_bool().unwrap_or(false) => gr_vu,
+            Part::D => gr_vu,
+            _ => out_vu,
+        };
         m["vu"] = json!((vu * 10.0).round() / 10.0);
         m
     }
