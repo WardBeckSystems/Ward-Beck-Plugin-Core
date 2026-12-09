@@ -63,6 +63,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
     ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
+    ModuleDef { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
 ];
 
 pub fn modules_json() -> Value {
@@ -349,6 +350,8 @@ mod m466s;
 mod reverb;
 mod delay;
 mod rma404;
+/// SONIC distortion (DIST.WBSps.ca).
+mod sonic;
 mod m466parts;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
