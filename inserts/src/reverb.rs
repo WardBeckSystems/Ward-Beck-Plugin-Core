@@ -9,7 +9,10 @@
 //! delay d samples feeds back g = 10^(−3·d / (T60·fs)), so every comb falls 60 dB in T60.
 //!
 //! REMT: a plate. Eight damped combs and four allpasses a side, denser and brighter (damping above 9 kHz), the right
-//! side's delays spread 23 samples from the left's for width. LONG / SHORT (the remote's two keys) its T60: 4.5 / 1.8 s.
+//! side's delays spread 23 samples from the left's for width. LONG / SHORT (the remote's two keys) move the damper:
+//! it travels as a motor drives it, about 3 s end to end, the T60 following it (4.5 s open … 1.8 s against the plate);
+//! the VU on the remote shows where it is (user, 2026-12-09: "the remt needs a vertical vu meter showing the amount
+//! of dampening"): `vu` −20 (open, LONG) … +3 (fully damped, SHORT).
 //!
 //! Both: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
 //! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level).
@@ -83,16 +86,18 @@ pub struct Reverb {
     /// RBX30: [left, right] T60; REMT: long or short
     decay: [f32; 2],
     long: bool,
+    /// REMT: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
+    damp: f32,
     tail: f32,
 }
 
 impl Reverb {
     fn new(plate: bool) -> Reverb {
-        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, tail: 0.0 }
+        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, damp: 0.0, tail: 0.0 }
     }
     pub fn spring() -> Reverb { Reverb::new(false) }
     pub fn plate() -> Reverb { Reverb::new(true) }
-    fn t60(&self, side: usize) -> f32 { if self.plate { if self.long { 4.5 } else { 1.8 } } else { self.decay[side.min(1)] } }
+    fn t60(&self, side: usize) -> f32 { if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
     fn build(&mut self, chans: usize) {
         let fs = self.rate as f32;
         self.tanks = (0..chans).map(|c| Tank::new(fs, self.plate, if c % 2 == 1 { 23 } else { 0 })).collect();
@@ -109,6 +114,15 @@ impl Dsp for Reverb {
     fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
         if sample_rate == 0 { return; }
         if sample_rate != self.rate || self.tanks.len() != chans.len() { self.rate = sample_rate; self.build(chans.len()); }
+        // the damper moves a third of its travel a second (a motor), the tanks retuned as it goes
+        if self.plate {
+            let want = if self.long { 0.0 } else { 1.0 };
+            if self.damp != want {
+                let step = chans.first().map_or(0, |c| c.len()) as f32 / sample_rate as f32 / 3.0;
+                self.damp = if want > self.damp { (self.damp + step).min(want) } else { (self.damp - step).max(want) };
+                self.retune();
+            }
+        }
         if !self.insert { self.tail *= 0.5; return; }
         let (wet, dry) = (self.mix / 100.0, 1.0 - 0.5 * self.mix / 100.0);
         let mut peak = 0f32;
@@ -144,7 +158,8 @@ impl Dsp for Reverb {
     }
     fn meters(&self) -> Value {
         let db = if self.tail > 1e-6 { 20.0 * self.tail.log10() } else { -120.0 };
-        json!({"lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long})
+        json!({"lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long,
+               "vu": if self.plate { ((-20.0 + 23.0 * self.damp) * 10.0).round() / 10.0 } else { -20.0 }, "damp": (self.damp * 100.0).round() / 100.0})
     }
 }
 
@@ -185,6 +200,11 @@ mod tests {
         let l = t60_of(&mut p, 48000);
         let mut p = Reverb::plate();
         p.set(json!({"length": 0}).as_object().unwrap()).unwrap();
+        // the damper travels to the plate first (3 s), then the tail is measured
+        let mut z = vec![0f32; 48000 * 4];
+        p.process(48000, &mut [&mut z]);
+        assert_eq!(p.meters()["damp"], 1.0);
+        assert_eq!(p.meters()["vu"], 3.0);
         let s = t60_of(&mut p, 48000);
         assert!(l > s * 1.8, "LONG over SHORT: {l} vs {s}");
         assert!(p.set(json!({"decay_l": 3.0}).as_object().unwrap()).is_err(), "the plate has no knobs");
