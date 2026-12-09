@@ -49,11 +49,13 @@ impl M466Part {
     fn keys(&self) -> &'static [&'static str] {
         match self.part {
             Part::L => &["insert", "sens_db", "lim_thld_db", "lim_rls_s"],
-            Part::D => &["insert", "ds_hz", "comp_thld_db", "slope", "comp_rls_s"],
+            Part::D => &["insert", "sens_db", "ds_hz", "comp_thld_db", "slope", "comp_rls_s"],
             Part::C => &["insert", "sens_db", "comp_thld_db", "slope", "comp_rls_s", "comp_att_ms", "knee_db", "meter_vu"],
         }
     }
-    fn has_makeup(&self) -> bool { self.part != Part::D }
+    /// SENS and MAKEUP on every one, in the same place (user, 2026-12-09: "the Makeup and sens should be on each module
+    /// in the same place")
+    fn has_makeup(&self) -> bool { true }
 }
 
 impl Dsp for M466Part {
@@ -118,7 +120,7 @@ mod tests {
         assert!(l.set(json!({"slope": 3.0}).as_object().unwrap()).is_err(), "the limiter has no slope");
         assert!(l.set(json!({"makeup_db": 6.0}).as_object().unwrap()).is_ok());
         let mut d = M466Part::new(Part::D);
-        assert!(d.set(json!({"makeup_db": 6.0}).as_object().unwrap()).is_err(), "the de-esser has no makeup");
+        assert!(d.set(json!({"makeup_db": 6.0}).as_object().unwrap()).is_ok(), "MAKEUP on every one");
         assert!(d.set(json!({"ds_hz": 6000.0}).as_object().unwrap()).is_ok());
     }
 
