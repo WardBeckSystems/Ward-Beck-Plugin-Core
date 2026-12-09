@@ -350,8 +350,8 @@ mod m466s;
 mod reverb;
 mod delay;
 mod rma404;
-/// SONIC distortion (DIST.WBSps.ca).
-mod sonic;
+/// SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
+pub mod sonic;
 mod m466parts;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).

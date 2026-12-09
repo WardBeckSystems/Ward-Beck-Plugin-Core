@@ -30,6 +30,11 @@ impl Sonic {
     pub fn new() -> Sonic {
         Sonic { insert: true, magic: 0.0, rate: 0, dc_x: Vec::new(), dc_y: Vec::new(), lp: Vec::new(), heat: -120.0 }
     }
+    /// MAGIC, 0 … 1 (clamped)
+    pub fn set_magic(&mut self, m: f32) { self.magic = m.clamp(0.0, 1.0); }
+    pub fn set_insert(&mut self, on: bool) { self.insert = on; }
+    /// the distortion mixed in, dBFS (−120: none)
+    pub fn heat(&self) -> f32 { self.heat }
 }
 
 impl Dsp for Sonic {
