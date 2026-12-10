@@ -7,6 +7,10 @@
 #       uses: WardBeckSystems/Ward-Beck-Plugin-Core/.github/workflows/plugin-release.yml@main
 #       with: { crate: wbs-m464 }
 #       permissions: { contents: write }
+#       secrets: inherit   # the Apple secrets below, when the module repo has them
+#
+# macOS signing + notarisation (the Tap's release.yml steps) run only when the calling repo has the secrets
+# APPLE_CERT_P12_BASE64, APPLE_CERT_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD.
 name: plugin-release
 
 on:
@@ -16,6 +20,13 @@ on:
         description: the plugin crate, e.g. wbs-m464
         required: true
         type: string
+    secrets:
+      APPLE_CERT_P12_BASE64: { required: false }
+      APPLE_CERT_PASSWORD: { required: false }
+      APPLE_SIGNING_IDENTITY: { required: false }
+      APPLE_ID: { required: false }
+      APPLE_TEAM_ID: { required: false }
+      APPLE_APP_PASSWORD: { required: false }
 
 permissions:
   contents: write
@@ -30,6 +41,8 @@ jobs:
           - { os: windows-latest, name: windows-x86_64 }
           - { os: macos-latest, name: macos-universal }
     runs-on: ${{ matrix.os }}
+    env:
+      MAC_SIGN: ${{ secrets.APPLE_CERT_P12_BASE64 != '' && 'yes' || '' }}
     defaults:
       run:
         shell: bash
@@ -89,6 +102,35 @@ jobs:
             cp "target/release/$bin$ext" "target/standalone/$app$ext"
           fi
           ls -la target/standalone
+      - name: Sign and notarise (macOS)
+        if: runner.os == 'macOS' && env.MAC_SIGN == 'yes'
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          # the same steps as the Tap's release.yml: hardened runtime, notarytool --wait, then staple each bundle
+          echo "$APPLE_CERT_P12_BASE64" | base64 --decode > cert.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci build.keychain
+          rm -f cert.p12
+          code=$(echo ${{ inputs.crate }} | sed 's/^wbs-//' | tr a-z A-Z)
+          bundles=("target/bundled/${{ inputs.crate }}.vst3" "target/bundled/${{ inputs.crate }}.clap" "target/standalone/WBS $code.app")
+          for b in "${bundles[@]}"; do
+            codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$b"
+            codesign --verify --strict --verbose=2 "$b"
+          done
+          mkdir -p notarize && for b in "${bundles[@]}"; do cp -R "$b" notarize/; done
+          ditto -c -k --keepParent notarize notarize.zip
+          xcrun notarytool submit notarize.zip --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          for b in "${bundles[@]}"; do xcrun stapler staple "$b"; done
+          rm -rf notarize notarize.zip
       - name: Zip
         run: |
           curl -fsSL https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/main/LICENSE-PLUGINS.txt -o LICENSE.txt
@@ -126,13 +168,14 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          MAC_NOTARISED: ${{ secrets.APPLE_CERT_P12_BASE64 != '' && 'yes' || '' }}
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'plugin-nightly' }}
         run: |
           ls -l dist
           notes="Ward-Beck ${{ inputs.crate }}: free, nothing locked (no licence key, no iLok, no activation). VST3, CLAP and a standalone application for Windows (x86_64), macOS (universal: Intel and Apple silicon) and Linux (x86_64).
           Unzip into your plug-in folder: VST3 → C:\\Program Files\\Common Files\\VST3, /Library/Audio/Plug-Ins/VST3, ~/.vst3; CLAP → …\\Common Files\\CLAP, /Library/Audio/Plug-Ins/CLAP, ~/.clap.
           To remove it: the uninstaller in each zip (uninstall.cmd on Windows, uninstall.command on macOS, bash uninstall.sh on Linux).
-          macOS builds are not notarised yet: if macOS blocks the plug-in, run xattr -dr com.apple.quarantine on it.
+          macOS: $([ -n "$MAC_NOTARISED" ] && echo 'signed and notarised by Apple.' || echo 'not notarised in this build: if macOS blocks the plug-in, run xattr -dr com.apple.quarantine on it.')
           All Ward-Beck plugins: https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core#plugins"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber -R "$GITHUB_REPOSITORY"
