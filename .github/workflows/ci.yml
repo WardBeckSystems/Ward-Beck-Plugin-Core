@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # pinned: the 26.04 image had no Ubuntu archive for apt
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
