@@ -10,11 +10,14 @@
 //!            out = (x + MAGIC·d) / (1 + MAGIC)    (the level held: full scale in, full scale out)
 //!          At 0 the audio is untouched.
 //!
-//! IN out: straight through. Meters: `heat` (dBFS of the distortion mixed in), `on` (IN and MAGIC above 0).
+//! IN out: straight through. Meters: `heat` (dBFS of the distortion mixed in), `on` (the HEAT lamp: IN and `heat` over HEAT_LIT, the plugin's
+//! panel lights it by the same rule, `Sonic::heat_lit`).
 
 use super::{flag, num, Dsp};
 use serde_json::{json, Map, Value};
 
+/// dBFS of the distortion mixed in over which the HEAT lamp lights
+pub const HEAT_LIT: f32 = -60.0;
 pub struct Sonic {
     insert: bool,
     magic: f32,
@@ -35,6 +38,8 @@ impl Sonic {
     pub fn set_insert(&mut self, on: bool) { self.insert = on; }
     /// the distortion mixed in, dBFS (−120: none)
     pub fn heat(&self) -> f32 { self.heat }
+    /// the HEAT lamp: IN, and the distortion mixed in above HEAT_LIT dBFS (the plugin panel and the XTM face alike)
+    pub fn heat_lit(insert: bool, heat: f32) -> bool { insert && heat > HEAT_LIT }
 }
 
 impl Dsp for Sonic {
@@ -86,7 +91,7 @@ impl Dsp for Sonic {
         Ok(())
     }
     fn meters(&self) -> Value {
-        json!({"on": self.insert && self.magic > 0.0, "heat": self.heat})
+        json!({"on": Sonic::heat_lit(self.insert, self.heat), "heat": self.heat})
     }
 }
 
