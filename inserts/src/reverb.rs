@@ -1,4 +1,4 @@
-// Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The REVERB rack's two reverbs and their remotes (user, 2026-12-09: "a new rack of Processors. inside there will be
 //! RBX30 this is a stereo remote control for a LEFT and right … a reverb remote for BX20 and then another for REMT
 //! that is a plate reverb that has a long and short button").

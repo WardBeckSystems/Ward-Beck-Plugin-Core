@@ -1,4 +1,4 @@
-# Copyright (c) 2016 Tony Kuzub. All rights reserved. Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). Distribution and reuse, in part or in any form, is strictly frowned upon; usage and permissions: 1@like.audio
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 # WBS MXL Bridge: a VST3 / CLAP insert that is a conduit to MXL (docs/MXL-BRIDGE.md).
 #   cargo xtask bundle wbs-mxl-bridge --release
 #   cargo run --release -p wbs-mxl-bridge --features standalone --bin wbs-mxl-bridge-standalone
@@ -6,7 +6,7 @@
 name = "wbs-mxl-bridge"
 version = "26.12.7"
 edition = "2021"
-license = "LicenseRef-Ward-Beck"
+license = "Apache-2.0"
 description = "Ward-Beck MXL Bridge: SEND the track into an MXL flow, RETURN any MXL flow into the track"
 publish = false
 

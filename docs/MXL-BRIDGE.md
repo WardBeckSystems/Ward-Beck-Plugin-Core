@@ -77,4 +77,4 @@ in the audio path.
 | The Tap's MXL engine (its own flows, the domain scan, `ExtFlow`) | Ward-Beck-Audio-Tap `apps/mxl` |
 | XTM, where the flows are routed and seen | Data tab, Discovery, Receivers (MoIP picker), the router |
 
-Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).

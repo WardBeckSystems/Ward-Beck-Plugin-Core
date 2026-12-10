@@ -115,4 +115,4 @@ and it builds Windows, macOS and Linux and publishes the release.
 
 Plugins are built with [nih-plug](https://github.com/robbert-vdh/nih-plug).
 
-Copyright (c) 2026 Ward-Beck Systems (Ward-Beck.com - Ward-Beck.ca). All rights reserved.
+Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
