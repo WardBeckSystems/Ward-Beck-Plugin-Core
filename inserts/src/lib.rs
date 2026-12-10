@@ -825,3 +825,8 @@ mod tests {
         assert!(l.iter().chain(r.iter()).all(|x| x.abs() <= 1.0001), "clipped softly");
     }
 }
+#[cfg(test)]
+mod ci_red_check {
+    #[test]
+    fn deliberately_fails() { assert_eq!(1 + 1, 3, "deliberate failure: CI must turn red"); }
+}
