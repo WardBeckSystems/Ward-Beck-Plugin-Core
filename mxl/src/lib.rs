@@ -200,15 +200,33 @@ impl Writer {
         });
         fs::write(dir.join("flow_def.json"), serde_json::to_vec_pretty(&def).unwrap_or_default())?;
 
+        // Nothing here ever shrinks a file in place: a reader (the Tap, another plugin) mapping it would die of SIGBUS.
         let data_path = dir.join("data");
-        fs::write(&data_path, data_header(&spec.id, ch as u32, spec.rate as u64, spec.quantum.max(1) as u32, len as u32))?;
-        let ring_path = dir.join("channels");
-        let ring_file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&ring_path)?;
-        ring_file.set_len((ch * len * 4) as u64)?;
-
-        let lock = OpenOptions::new().read(true).write(true).open(&data_path)?;
+        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&data_path)?;
         // Another instance holding this flow is a second copy of the same plugin state: it writes its own flow.
+        // Checked before anything is written, so it never touches the flow the other one is writing.
         lock.try_lock().map_err(|_| io::Error::new(io::ErrorKind::AddrInUse, "the flow is held by another writer"))?;
+        {
+            use std::io::{Seek, Write};
+            let h = data_header(&spec.id, ch as u32, spec.rate as u64, spec.quantum.max(1) as u32, len as u32);
+            let mut f = &lock;
+            f.seek(io::SeekFrom::Start(0))?;
+            f.write_all(&h)?;
+            if lock.metadata()?.len() < DATA_HEADER_LEN as u64 {
+                lock.set_len(DATA_HEADER_LEN as u64)?;
+            }
+        }
+        let ring_path = dir.join("channels");
+        let want = (ch * len * 4) as u64;
+        if fs::metadata(&ring_path).map(|m| m.len() != want).unwrap_or(true) {
+            // a new file of the new size renamed over the old one: maps of the old keep their own
+            let tmp = dir.join("channels.new");
+            let f = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&tmp)?;
+            f.set_len(want)?;
+            drop(f);
+            fs::rename(&tmp, &ring_path)?;
+        }
+        let ring_file = OpenOptions::new().read(true).write(true).open(&ring_path)?;
         let hdr = unsafe { MmapOptions::new().len(DATA_HEADER_LEN).map_mut(&lock)? };
         let ring = unsafe { MmapOptions::new().len(ch * len * 4).map_mut(&ring_file)? };
         let rate = spec.rate.max(1);
