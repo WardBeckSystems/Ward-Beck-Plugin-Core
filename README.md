@@ -1,5 +1,7 @@
 # Ward-Beck Plugin Core
 
+[![CI](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/actions/workflows/ci.yml/badge.svg)](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/actions/workflows/ci.yml)
+
 Every Ward-Beck module plugin, and what they share. **The plugins are free**: no licence key, no iLok, no
 activation, nothing locked ([LICENSE-PLUGINS.txt](LICENSE-PLUGINS.txt)). Each plugin lives in its own module repo
 (`MODULES.<CATEGORY>.<Mxxx>`, folder `SOFTWARE/plugin`) and depends on this repo's panel kit.
