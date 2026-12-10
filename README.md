@@ -38,6 +38,31 @@ The C++ CLAP suite that came first (`2030.env/vst` in WBSps.ca) is filed module 
 and parameter table (`shell/`), its panel layout, circuit diagram and panel art (`gui/`), its catalog entry
 (`<Mxxx>.json`) and build plan (`notes/`): [M402](https://github.com/WardBeckSystems/MODULES.FILTERS.M402-Equalizer/tree/main/SOFTWARE/cpp), [M404](https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer/tree/main/SOFTWARE/cpp), [M405D](https://github.com/WardBeckSystems/MODULES.METER.M405D-Extended-Range-VU-Meter/tree/main/SOFTWARE/cpp), [M406](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406-Compressor-Limiter/tree/main/SOFTWARE/cpp), [M462A](https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module/tree/main/SOFTWARE/cpp), [M462B](https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module/tree/main/SOFTWARE/cpp), [M464](https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter/tree/main/SOFTWARE/cpp), [M466](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module/tree/main/SOFTWARE/cpp), [M466M](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466M-Compressor-Meter-Module/tree/main/SOFTWARE/cpp), [M467](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module/tree/main/SOFTWARE/cpp), [M472](https://github.com/WardBeckSystems/MODULES.FILTERS.M472-Equalizer-Module/tree/main/SOFTWARE/cpp), [M522B](https://github.com/WardBeckSystems/MODULES.FILTERS.M522B-Equalizer-Module/tree/main/SOFTWARE/cpp), [M7880](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M7880-Intercom-System/tree/main/SOFTWARE/cpp).
 
+## Manuals
+
+Each plugin has a manual beside its source: what the module was, how to install it, the panel with every control
+numbered, ranges and defaults, signal flow, the same DSP in the Audio Tap, specifications and troubleshooting.
+
+| Plugin | Manual |
+|---|---|
+| M404 Hi-Lo Pass Equalizer | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M462 Equalizer | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M462-Equalizer-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M462A Equalizer | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M402B Effects Equalizer | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Effects-Equalizer/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M462B Parametric EQ | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M464 High Pass / Low Pass Filter | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M406B Compressor/Limiter | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compressor-Limiter/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M466 Compressor - Limiter | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| M467 Noise Gate | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
+| SONIC Distortion | [MANUAL.md](https://github.com/WardBeckSystems/DIST.WBSps.ca/blob/main/plugin/MANUAL.md) |
+| Watermark | [MANUAL.md](https://github.com/WardBeckSystems/Ward-Beck-Watermark/blob/main/MANUAL.md) |
+| MXL Bridge | [MANUAL.md](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/blob/main/bridge/MANUAL.md) |
+
+The panel pictures (`manual/panel.png`, numbered; `manual/panel-pressed.png`, buttons in) are made by
+`python3 tools/plugin_manuals.py --build` in a WBSps.ca checkout: it opens each standalone on a headless display with
+`WBS_PANEL_MAP=<file.json>`, which makes `wbs-panel` write where every control sits for one frame
+(`panel/src/map.rs`; off, and free, when the variable is unset).
+
 ## Building
 
 ```bash

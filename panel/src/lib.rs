@@ -7,6 +7,7 @@
 //! Everything is drawn with egui shapes (no images), so it is sharp at any size.
 
 mod logo;
+mod map;
 
 pub use nih_plug_egui;
 pub use nih_plug_egui::egui;
@@ -250,6 +251,9 @@ impl Face {
         self.text(p, self.len - 18.0, self.width * 0.29, "WBS", 13.0, ink::BRAND);
         self.text(p, self.len - 18.0, self.width * 0.71, badge, 12.5, ink::LABEL);
         self.wbs_logo(p);
+        if map::on() {
+            map::note(p.ctx(), "panel", badge, "", r);
+        }
     }
 
     /// The Ward-Beck Systems logo in the bottom-right corner, beside the bottom thumb screw; a click opens
@@ -309,7 +313,10 @@ impl Face {
 
     /// Level lettering centred on (x, y).
     pub fn text(&self, p: &Painter, x: f32, y: f32, s: &str, size: f32, col: Color32) {
-        p.text(self.p(x, y), Align2::CENTER_CENTER, s, FontId::proportional(self.s(size)), col);
+        let r = p.text(self.p(x, y), Align2::CENTER_CENTER, s, FontId::proportional(self.s(size)), col);
+        if map::on() {
+            map::note(p.ctx(), "text", s, "", r);
+        }
     }
 
     /// An LED at (x, y); `on` lights it with its glow.
@@ -326,6 +333,9 @@ impl Face {
             radial(p, c, r, &[(0.0, lerp(body, Color32::BLACK, 0.55)), (0.6, lerp(rim, Color32::BLACK, 0.5)), (1.0, Color32::BLACK)], Vec2::new(-0.3, -0.3));
         }
         p.circle_stroke(c, r, Stroke::new(self.s(1.2), Color32::from_rgb(0x14, 0x16, 0x18)));
+        if map::on() {
+            map::note(p.ctx(), "led", &format!("{colour:?}"), if on { "on" } else { "off" }, Rect::from_center_size(c, Vec2::splat(2.0 * r)));
+        }
     }
 
     /// A latching push-button bound to a `BoolParam`; pressed in = on.
@@ -357,6 +367,9 @@ impl Face {
         let stops: Vec<(f32, Color32)> = stops.into_iter().map(|(t, col)| (t, lerp(col, Color32::BLACK, dim))).collect();
         radial(p, c, r, &stops, Vec2::new(-0.3, -0.4));
         p.circle_stroke(c, r, Stroke::new(self.s(0.8), lerp(edge, Color32::BLACK, dim)));
+        if map::on() {
+            map::note(p.ctx(), "push", param.name(), if on { "in" } else { "out" }, resp.rect);
+        }
         resp.on_hover_text(param.name())
     }
 
@@ -376,6 +389,9 @@ impl Face {
         let tip = if param.value() { Vec2::new(7.0, -7.0) } else { Vec2::new(-7.0, 7.0) } * self.scale;
         p.line_segment([c, c + tip], Stroke::new(self.s(4.0), Color32::from_rgb(0xee, 0xf2, 0xf6)));
         p.circle_filled(c + tip, self.s(3.0), Color32::WHITE);
+        if map::on() {
+            map::note(p.ctx(), "lever", param.name(), if param.value() { "on" } else { "off" }, resp.rect);
+        }
         resp.on_hover_text(format!("{}: {}", param.name(), if param.value() { "on" } else { "off" }))
     }
 
@@ -512,6 +528,9 @@ impl Face {
             p.circle_stroke(c, r, Stroke::new(self.s(1.5), cc(0x0a, 0x0b, 0x0d)));
             p.circle_stroke(c, r * 0.96, hilite);
             p.line_segment([c, c + d * r * 0.9], Stroke::new(self.s(2.6), pointer));
+            if map::on() {
+                map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
+            }
             return resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()));
         }
         shadow(p, c, r, self.scale);
@@ -540,6 +559,9 @@ impl Face {
             radial(p, c, r * 0.68, &[(0.0, hi), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
             p.circle_stroke(c, r * 0.66, hilite);
             p.line_segment([c, c + d * r * 0.66], Stroke::new(self.s(2.4), pointer));
+        }
+        if map::on() {
+            map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
         }
         resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()))
     }
@@ -585,5 +607,8 @@ impl Face {
             &[(0.0, Color32::from_white_alpha(110)), (0.18, Color32::from_white_alpha(30)), (0.5, Color32::TRANSPARENT), (0.88, Color32::from_black_alpha(38)), (1.0, Color32::from_white_alpha(60))],
             true,
         );
+        if map::on() {
+            map::note(p.ctx(), "vu", "VU", &format!("{vu:.1}"), outer);
+        }
     }
 }
