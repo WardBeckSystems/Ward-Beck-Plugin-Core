@@ -74,6 +74,23 @@ cargo test --no-default-features               # the DSP's tests
 cargo run --release --features standalone --bin wbs-m464-standalone   # the panel without a DAW
 ```
 
+### Golden files: each module's sound, pinned
+
+`inserts/tests/golden.rs` gives every insert module (all of `MODULES`) an impulse and a 1 kHz sine stepped from
+-60 to 0 dBFS, at its defaults and at a working setting. It checks the response against
+`inserts/tests/golden/<ID>.json`:
+- the first samples (±1e-4);
+- 31 third-octave magnitudes, the energy and tail, and each step's level (±0.1 dB);
+- the response's time centre (±0.1 ms).
+
+The test also fails if a module answers differently twice, or if a working setting changes nothing. It runs with
+`cargo test --workspace` (CI). When a change to a module's sound is meant, write the files again and commit them
+with it:
+
+```bash
+WBS_GOLDEN_BLESS=1 cargo test -p wbs-inserts --test golden
+```
+
 Inside a [WBSps.ca](https://github.com/WardBeckSystems/WBSps.ca) checkout, `python3 tools/build_plugins.py`
 builds and tests every plugin, deploys it into `~/.vst3` and `~/.clap`, and checks that REAPER starts and loads
 each one as VST3 and as CLAP.
