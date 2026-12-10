@@ -1,4 +1,4 @@
-// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! DLY-1K, a delay (user, 2026-12-09: "I would like a DLY-1k this is a delay this is dialable from 1-1000
 //! miliseconds"): every channel later by MS (1 … 1000 ms, to the sample: round(ms · fs / 1000)), nothing else; the
 //! time a stream needs to line up with another (a picture, a far speaker, a slower path). IN out: straight through.

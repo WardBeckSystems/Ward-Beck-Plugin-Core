@@ -1,4 +1,4 @@
-// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The M466 exploded into three new modules, each one of its circuits alone (user, 2026-12-09: "explode the M466 into
 //! some sub modules M466L just the limiter and VU meter needs makeup gain knob M466D is just the de esser", "M466C
 //! is just the compression circuit", "they are all new modules that did not exist"). Each is the M466's own DSP

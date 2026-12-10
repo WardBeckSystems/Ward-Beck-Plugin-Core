@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (1@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 # Uninstall @NAME@ (@CRATE@) from Linux or macOS: the VST3, the CLAP, the AAX (macOS) and the standalone
 # application, from every place the release notes say to put them. Asks first; -y does not ask.
 #   bash uninstall.sh        (macOS: double-click "uninstall.command")
