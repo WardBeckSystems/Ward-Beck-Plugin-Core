@@ -15,7 +15,7 @@
 //! of dampening"): `vu` −20 (open, LONG) … +3 (fully damped, SHORT).
 //!
 //! Both: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
-//! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level).
+//! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level), `ret_l` / `ret_r` (each side's, in VU).
 
 use super::{flag, num, Dsp};
 use serde_json::{json, Map, Value};
@@ -89,11 +89,13 @@ pub struct Reverb {
     /// REMT: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
     damp: f32,
     tail: f32,
+    /// the return's level a side (left: the even channels, right: the odd), for the remote's two square meters
+    ret: [f32; 2],
 }
 
 impl Reverb {
     fn new(plate: bool) -> Reverb {
-        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, damp: 0.0, tail: 0.0 }
+        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
     }
     pub fn spring() -> Reverb { Reverb::new(false) }
     pub fn plate() -> Reverb { Reverb::new(true) }
@@ -123,18 +125,23 @@ impl Dsp for Reverb {
                 self.retune();
             }
         }
-        if !self.insert { self.tail *= 0.5; return; }
+        if !self.insert { self.tail *= 0.5; self.ret.iter_mut().for_each(|r| *r *= 0.5); return; }
         let (wet, dry) = (self.mix / 100.0, 1.0 - 0.5 * self.mix / 100.0);
         let mut peak = 0f32;
+        let mut side = [0f32; 2];
         // a mono source (one channel) still gets both sides' tanks? no: each channel its own side, as wired
-        for (ch, t) in chans.iter_mut().zip(self.tanks.iter_mut()) {
+        for (c, (ch, t)) in chans.iter_mut().zip(self.tanks.iter_mut()).enumerate() {
             for s in ch.iter_mut() {
                 let r = t.run(*s);
                 peak = peak.max(r.abs());
+                side[c % 2] = side[c % 2].max(r.abs());
                 *s = *s * dry + r * wet;
             }
         }
         self.tail = self.tail.max(peak) * 0.9 + peak * 0.1;
+        // a mono source: its one tank shows on both meters
+        if chans.len() == 1 { side[1] = side[0]; }
+        for (r, p) in self.ret.iter_mut().zip(side) { *r = r.max(p) * 0.9 + p * 0.1; }
     }
     fn settings(&self) -> Value {
         if self.plate { json!({"insert": self.insert, "mix": self.mix, "length": if self.long { 1 } else { 0 }}) }
@@ -158,7 +165,9 @@ impl Dsp for Reverb {
     }
     fn meters(&self) -> Value {
         let db = if self.tail > 1e-6 { 20.0 * self.tail.log10() } else { -120.0 };
-        json!({"lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long,
+        // ret_l / ret_r: each side's return in VU (0 VU = −18 dBFS), the RBX30's two square meters
+        let vu = |a: f32| if a > 1e-6 { ((20.0 * a.log10() + 18.0) * 10.0).round() / 10.0 } else { -40.0 };
+        json!({"ret_l": vu(self.ret[0]), "ret_r": vu(self.ret[1]), "lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long,
                "vu": if self.plate { ((-20.0 + 23.0 * self.damp) * 10.0).round() / 10.0 } else { -20.0 }, "damp": (self.damp * 100.0).round() / 100.0})
     }
 }
