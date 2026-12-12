@@ -4,9 +4,11 @@ name = "wbs-panel"
 version = "26.12.7"
 edition = "2021"
 license = "Apache-2.0"
-description = "Ward-Beck module front panels for plugin editors: anodised panel, silver trims, Elma-style coloured knob caps, push-buttons, LEDs, edgewise VU"
+description = "Ward-Beck module front panels for plugin editors: each module's face as the XTM (xtm.wbsps.ca) draws it, laid out from its face.json"
 publish = false
 
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git" }
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

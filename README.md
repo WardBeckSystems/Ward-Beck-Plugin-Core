@@ -22,7 +22,7 @@ activation, nothing locked ([LICENSE-PLUGINS.txt](LICENSE-PLUGINS.txt)). Each pl
 
 Each plugin is one Rust crate: the module's signal path (`dsp`, also run by the
 [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) as an insert) and its front panel,
-laid out from the module's own drawings. Every panel carries the WBS logo bottom right (a link to
+the module's face as the XTM draws it. Every panel carries the WBS logo bottom right (a link to
 [ward-beck.ca](https://ward-beck.ca)).
 
 **Formats.** VST3, CLAP and a standalone application for Windows, macOS (universal) and Linux, in each module
@@ -105,8 +105,8 @@ and it builds Windows, macOS and Linux and publishes the release.
 |---|---|
 | `mxl/` | `wbs-mxl`: MXL flows for the plugins. `Writer` puts a plugin's audio into an MXL flow (the open libmxl continuous layout, domain "Ward-Beck Plugins", Active while held), `Reader` plays any flow back (the Tap's own rings too), behind its writer, resampled and drift-corrected. Real-time safe. [docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) |
 | `bridge/` | **WBS MXL Bridge** (`wbs-mxl-bridge`): the conduit plugin. SEND puts the track into its own MXL flow, RETURN plays any MXL flow into the track (the Audio Tap's program bus, a Bit Spitter, a POD-33 tone, another plugin's SEND), so the Audio Tap and XTM route to and from the DAW. `cargo xtask bundle wbs-mxl-bridge --release` |
-| `panel/` | `wbs-panel`: module front panels for plugin editors, drawn with egui. Anodised panel with silver trims and thumb screws, Elma-style coloured knob caps (green, yellow, red, black, white) with scales, red and white latching push-buttons, red / green / amber LEDs, the WBS edgewise VU, the WBS logo. A module is laid out as on its drawing (x along the module, y across) and shown upright, WBS badge at the top. |
-| `art/` | `concept-rack-gemini.svg`: the concept rendering of the M582C / M584 / M456 / M407 rack the look follows (a concept drawing, not archive evidence). |
+| `panel/` | `wbs-panel`: module front panels for plugin editors, drawn with egui (no images, sharp at any size). `Rack` draws a module's face as the XTM ([xtm.wbsps.ca](https://xtm.wbsps.ca)) draws it, from the `face.json` beside each plugin crate, which the XTM's `tools/plugin-faces.mjs` writes from the same panel definition the website uses (`node tools/plugin-faces.mjs --check` tells when one is stale): the Ward-Beck.ca rack grey with silver trims, the brand top left, a Robertson screw top centre, the model number top right, what it does at the foot; ribbed Bakelite knobs with coloured caps (and the winged rings of concentric pairs), push keys, lamps, engraving and wires, the edgewise VU; the WBS logo bottom right, a link to ward-beck.ca. Each plugin wires the face's settings to its parameters (`Wiring`). `Face` is the earlier kit, after the concept drawing in `art/`, still used by SONIC and the MXL bridge. The engraving is set in Liberation Sans Bold (`panel/fonts`, SIL Open Font License). |
+| `art/` | `concept-rack-gemini.svg`: the concept rendering of the M582C / M584 / M456 / M407 rack the earlier `Face` kit follows (a concept drawing, not archive evidence). |
 | `build-shims/linux/` | pkg-config shims for building on a machine without `libx11-xcb-dev` / `libjack-dev` (run `build-shims/linux/links.sh` once, then `PKG_CONFIG_PATH=build-shims/linux LIBRARY_PATH=build-shims/linux/lib`). |
 | `.github/workflows/` | `plugin-release.yml`: the release build every module repo calls. |
 

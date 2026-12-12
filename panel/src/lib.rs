@@ -1,13 +1,20 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! Ward-Beck module front panels for plugin editors.
 //!
-//! A module is laid out the way the rack drawing (art/concept-rack-gemini.svg) draws it: along its length
+//! [`Rack`] (module.rs) draws a module's face as the XTM (xtm.wbsps.ca) draws it, from the face.json the XTM writes
+//! beside each plugin crate (its `tools/plugin-faces.mjs`): the module plugins use it. [`Face`] below is the earlier
+//! kit, after the concept rack drawing, still used by the plugins that are not a module's (SONIC, the MXL bridge).
+//!
+//! A `Face` module is laid out the way the rack drawing (art/concept-rack-gemini.svg) draws it: along its length
 //! `x` (0 at the thumb-screw end … `len` at the WBS badge) and across its width `y` (0 … 159). On screen
 //! the module stands upright as it does in the console: the WBS badge at the top, the lettering level.
 //! Everything is drawn with egui shapes (no images), so it is sharp at any size.
 
 mod logo;
 mod map;
+pub mod module;
+
+pub use module::{robertson, setup, Bind, FaceDef, Rack, Wiring};
 
 pub use nih_plug_egui;
 pub use nih_plug_egui::egui;
@@ -339,6 +346,7 @@ impl Face {
     }
 
     /// A latching push-button bound to a `BoolParam`; pressed in = on.
+    #[allow(clippy::too_many_arguments)]
     pub fn push(&self, ui: &mut Ui, setter: &ParamSetter, param: &BoolParam, x: f32, y: f32, size: Size, colour: Button) -> Response {
         let c = self.p(x, y);
         let (ring, cap) = match size {
@@ -531,12 +539,12 @@ impl Face {
             if map::on() {
                 map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
             }
-            return resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()));
+            return resp.on_hover_text(format!("{}: {}", param.name(), param));
         }
         shadow(p, c, r, self.scale);
         if o.wing {
             // the tabs (the guide's 200-unit knob: skirt 68, a tab ±8 at 84 to ±5 at 56), turned with the ring
-            let side = Vec2::new(d.y * -1.0, d.x); // across the tab
+            let side = Vec2::new(-d.y, d.x); // across the tab
             let tab = |k: f32| {
                 let pt = |w: f32, l: f32| c + d * (l * k * r) + side * (w * r);
                 vec![pt(-0.118, 1.235), pt(0.118, 1.235), pt(0.074, 0.824), pt(-0.074, 0.824)]
@@ -563,7 +571,7 @@ impl Face {
         if map::on() {
             map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
         }
-        resp.on_hover_text(format!("{}: {}", param.name(), param.to_string()))
+        resp.on_hover_text(format!("{}: {}", param.name(), param))
     }
 
     /// An edgewise VU (WBS cream face, red from 0 VU) between drawing x0 … x1 at y, needle at `vu`
