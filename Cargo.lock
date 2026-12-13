@@ -2796,6 +2796,7 @@ dependencies = [
  "wbs-m464",
  "wbs-m466",
  "wbs-m467",
+ "wbs-m807",
  "wbs-variable-filter",
 ]
 
@@ -2841,6 +2842,13 @@ version = "26.12.12"
 [[package]]
 name = "wbs-m467"
 version = "26.12.12"
+
+[[package]]
+name = "wbs-m807"
+version = "26.12.13"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "wbs-mxl"
