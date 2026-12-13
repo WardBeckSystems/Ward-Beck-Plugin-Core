@@ -22,7 +22,7 @@
 //! end is silent. Diverging (its echo far louder than the microphone for a while): it forgets and starts again.
 //! 256 samples late (5.3 ms at 48 kHz). Without a KEY, or IN out: straight through, not late.
 
-use super::m466s::fft;
+use super::m466s::Fft;
 use super::{flag, num, Dsp};
 use serde_json::{json, Map, Value};
 
@@ -103,6 +103,7 @@ pub struct Aec {
     key_dbfs: f32,
     keyed_now: bool,
     // scratch
+    fft: Fft,
     re: Vec<f32>,
     im: Vec<f32>,
 }
@@ -115,7 +116,7 @@ impl Aec {
             kline: Vec::new(), kw: 0, kq: vec![0.0; N], kframe: vec![0.0; M],
             xr: Vec::new(), xi: Vec::new(), xp: Vec::new(), head: 0, xsum: vec![0.0; K], xs: vec![0.0; K], den: vec![0.0; K],
             turn: 0, dt_hold: 0, far: false, dt: false, erle_db: 0.0, key_dbfs: -120.0, keyed_now: false,
-            re: vec![0.0; M], im: vec![0.0; M],
+            fft: Fft::new(M), re: vec![0.0; M], im: vec![0.0; M],
         };
         a.size(48000, 0);
         a
@@ -152,7 +153,7 @@ impl Aec {
         let h = self.head;
         self.re.copy_from_slice(&self.kframe);
         self.im.fill(0.0);
-        fft(&mut self.re, &mut self.im, false);
+        self.fft.run(&mut self.re, &mut self.im, false);
         for k in 0..K {
             self.xsum[k] -= self.xp[h][k];
             let p = self.re[k] * self.re[k] + self.im[k] * self.im[k];
@@ -175,9 +176,9 @@ impl Aec {
             self.den[k] = 2.0 * mu / (pw + delta);
         }
         let sup = 10f32.powf(-self.suppress_db / 20.0);
-        let (re, im) = (&mut self.re, &mut self.im);
+        let (re, im, fft) = (&mut self.re, &mut self.im, &mut self.fft);
         let mut any_dt = false;
-        let mut erle = Vec::with_capacity(self.chans.len());
+        let (mut erle_sum, mut erle_n) = (0f32, 0usize);
         let constrain = [self.turn % parts, (self.turn + 1) % parts];
         self.turn = (self.turn + 2) % parts;
         for ch in self.chans.iter_mut() {
@@ -186,17 +187,19 @@ impl Aec {
             im.fill(0.0);
             for p in 0..parts {
                 let x = (h + p) % parts;
-                let (xr, xi, wr, wi) = (&self.xr[x], &self.xi[x], &ch.wr[p], &ch.wi[p]);
+                // every slice cut to K, so the loop runs without bounds checks (and vectorizes)
+                let (xr, xi, wr, wi) = (&self.xr[x][..K], &self.xi[x][..K], &ch.wr[p][..K], &ch.wi[p][..K]);
+                let (yr, yi) = (&mut re[..K], &mut im[..K]);
                 for k in 0..K {
-                    re[k] += wr[k] * xr[k] - wi[k] * xi[k];
-                    im[k] += wr[k] * xi[k] + wi[k] * xr[k];
+                    yr[k] += wr[k] * xr[k] - wi[k] * xi[k];
+                    yi[k] += wr[k] * xi[k] + wi[k] * xr[k];
                 }
             }
             for k in 1..N {
                 re[M - k] = re[k];
                 im[M - k] = -im[k];
             }
-            fft(re, im, true);
+            fft.run(re, im, true);
             let (mut pd, mut pe, mut py) = (0f32, 0f32, 0f32);
             let mut e = [0f32; N];
             for i in 0..N {
@@ -224,7 +227,8 @@ impl Aec {
             let mu_ch = if moved { 0.25 } else { 1.0 };
             any_dt |= dt;
             if self.far {
-                erle.push(ch_erle);
+                erle_sum += ch_erle;
+                erle_n += 1;
             }
             // diverging: its echo far louder than the microphone, block after block
             ch.diverging = if ch.py > 10.0 * ch.pd + 1e-9 { ch.diverging + 1 } else { 0 };
@@ -236,15 +240,16 @@ impl Aec {
                 re[..N].fill(0.0);
                 re[N..].copy_from_slice(&e);
                 im.fill(0.0);
-                fft(re, im, false);
+                fft.run(re, im, false);
+                let (er, ei, den) = (&re[..K], &im[..K], &self.den[..K]);
                 for p in 0..parts {
                     let x = (h + p) % parts;
-                    let (xr, xi) = (&self.xr[x], &self.xi[x]);
-                    let (wr, wi) = (&mut ch.wr[p], &mut ch.wi[p]);
+                    let (xr, xi) = (&self.xr[x][..K], &self.xi[x][..K]);
+                    let (wr, wi) = (&mut ch.wr[p][..K], &mut ch.wi[p][..K]);
                     for k in 0..K {
-                        let g = self.den[k] * mu_ch;
-                        wr[k] += g * (xr[k] * re[k] + xi[k] * im[k]);
-                        wi[k] += g * (xr[k] * im[k] - xi[k] * re[k]);
+                        let g = den[k] * mu_ch;
+                        wr[k] += g * (xr[k] * er[k] + xi[k] * ei[k]);
+                        wi[k] += g * (xr[k] * ei[k] - xi[k] * er[k]);
                     }
                 }
                 // the gradient constraint, two partitions in turn: back to time, the second half zeroed, forward
@@ -255,7 +260,7 @@ impl Aec {
                         re[M - k] = re[k];
                         im[M - k] = -im[k];
                     }
-                    fft(re, im, true);
+                    fft.run(re, im, true);
                     for v in re[N..].iter_mut() {
                         *v = 0.0;
                     }
@@ -263,7 +268,7 @@ impl Aec {
                         *v /= M as f32;
                     }
                     im.fill(0.0);
-                    fft(re, im, false);
+                    fft.run(re, im, false);
                     ch.wr[p].copy_from_slice(&re[..K]);
                     ch.wi[p].copy_from_slice(&im[..K]);
                 }
@@ -278,8 +283,8 @@ impl Aec {
         }
         self.dt_hold = if any_dt { 8 } else { self.dt_hold.saturating_sub(1) };
         self.dt = self.dt_hold > 0 && self.far;
-        if !erle.is_empty() {
-            let mean = erle.iter().sum::<f32>() / erle.len() as f32;
+        if erle_n > 0 {
+            let mean = erle_sum / erle_n as f32;
             self.erle_db = 0.8 * self.erle_db + 0.2 * mean.clamp(-20.0, 60.0);
         }
         self.key_dbfs = 20.0 * krms.max(1e-6).log10();

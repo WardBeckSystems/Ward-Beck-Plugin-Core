@@ -11,6 +11,8 @@ publish = false
 
 [dependencies]
 serde_json = "1"
+# the FFT of the M466S and the AEC-1 (GPU audit 3.4: planned once, AVX/SSE/NEON; replaced a radix-2 loop)
+rustfft = "6.4"
 # Each module's DSP from its own module repo, without its VST (WBSps.ca/.cargo/config.toml points these at the local clones)
 wbs-m466 = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module", default-features = false }
 wbs-m467 = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module", default-features = false }

@@ -24,7 +24,9 @@
 //! `led12`, `noise_dbfs` (the profile's level), `learning`.
 
 use super::{flag, num, Dsp};
+use rustfft::{num_complex::Complex, FftPlanner};
 use serde_json::{json, Map, Value};
+use std::sync::Arc;
 
 const N: usize = 1024;
 const HOP: usize = N / 4;
@@ -51,41 +53,35 @@ impl Default for Settings {
     }
 }
 
-/// An in-place radix-2 FFT (`inv`: the inverse, unscaled).
-pub(crate) fn fft(re: &mut [f32], im: &mut [f32], inv: bool) {
-    let n = re.len();
-    let mut j = 0;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j |= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
+/// An FFT of one size, planned once (rustfft; GPU audit 3.4): forward and inverse on split re / im buffers, in place,
+/// through a buffer and scratch of its own, so running it allocates nothing. The inverse is unscaled, as the radix-2
+/// FFT it replaced (same sign convention: forward e^-i).
+pub(crate) struct Fft {
+    fwd: Arc<dyn rustfft::Fft<f32>>,
+    inv: Arc<dyn rustfft::Fft<f32>>,
+    buf: Vec<Complex<f32>>,
+    scratch: Vec<Complex<f32>>,
+}
+
+impl Fft {
+    pub(crate) fn new(n: usize) -> Fft {
+        let mut planner = FftPlanner::new();
+        let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
+        let scratch = vec![Complex::default(); fwd.get_inplace_scratch_len().max(inv.get_inplace_scratch_len())];
+        Fft { fwd, inv, buf: vec![Complex::default(); n], scratch }
     }
-    let mut len = 2;
-    while len <= n {
-        let a = 2.0 * std::f64::consts::PI / len as f64 * if inv { 1.0 } else { -1.0 };
-        let (wr, wi) = (a.cos() as f32, a.sin() as f32);
-        for s in (0..n).step_by(len) {
-            let (mut cr, mut ci) = (1.0f32, 0.0f32);
-            for k in 0..len / 2 {
-                let (p, q) = (s + k, s + k + len / 2);
-                let (tr, ti) = (re[q] * cr - im[q] * ci, re[q] * ci + im[q] * cr);
-                re[q] = re[p] - tr;
-                im[q] = im[p] - ti;
-                re[p] += tr;
-                im[p] += ti;
-                let c = cr * wr - ci * wi;
-                ci = cr * wi + ci * wr;
-                cr = c;
-            }
+
+    /// In place on `re` / `im` (each the planned size); `inv`: the inverse, unscaled.
+    pub(crate) fn run(&mut self, re: &mut [f32], im: &mut [f32], inv: bool) {
+        for ((c, &r), &i) in self.buf.iter_mut().zip(re.iter()).zip(im.iter()) {
+            *c = Complex::new(r, i);
         }
-        len <<= 1;
+        let plan = if inv { &self.inv } else { &self.fwd };
+        plan.process_with_scratch(&mut self.buf, &mut self.scratch);
+        for ((c, r), i) in self.buf.iter().zip(re.iter_mut()).zip(im.iter_mut()) {
+            *r = c.re;
+            *i = c.im;
+        }
     }
 }
 
@@ -160,6 +156,9 @@ pub struct M466S {
     s: Settings,
     win: Vec<f32>,
     chans: Vec<Chan>,
+    fft: Fft,
+    /// scratch: each bin's gain before smoothing across bins
+    g: Vec<f32>,
     hum_for: Option<(bool, f32)>,
     /// meters
     red_db: f32,
@@ -171,7 +170,7 @@ impl M466S {
     pub fn new(rate: f32) -> M466S {
         // √Hann (periodic): analysis × synthesis = Hann, which at 75 % overlap adds up to 2
         let win = (0..N).map(|i| (0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / N as f32).cos()).sqrt()).collect();
-        M466S { rate, s: Settings::default(), win, chans: Vec::new(), hum_for: None, red_db: 0.0, noise_db: -120.0, was_learning: false }
+        M466S { rate, s: Settings::default(), win, chans: Vec::new(), fft: Fft::new(N), g: vec![0.0; BINS], hum_for: None, red_db: 0.0, noise_db: -120.0, was_learning: false }
     }
     pub fn set_sample_rate(&mut self, rate: f32) {
         self.rate = rate;
@@ -192,14 +191,14 @@ impl M466S {
             ch.re[i] = ch.inp[i] * self.win[i];
             ch.im[i] = 0.0;
         }
-        fft(&mut ch.re, &mut ch.im, false);
+        self.fft.run(&mut ch.re, &mut ch.im, false);
         let alpha = 0.5 + 0.49 * (s.smooth / 100.0).clamp(0.0, 1.0);
         let over = 10f32.powf(s.thld_db / 10.0);
         let floor = 10f32.powf(-s.reduction_db.max(0.0) / 20.0);
         let hop_s = HOP as f32 / self.rate;
         let fall = (-hop_s / (s.rls_ms.max(1.0) / 1000.0)).exp();
         let rise = 10f32.powf(3.0 / 10.0 * hop_s);
-        let mut g = vec![0.0f32; BINS];
+        let g = &mut self.g;
         let (mut pin, mut pout) = (0.0f32, 0.0f32);
         for k in 0..BINS {
             let p = ch.re[k] * ch.re[k] + ch.im[k] * ch.im[k];
@@ -242,7 +241,7 @@ impl M466S {
                 ch.im[N - k] = -ch.im[k];
             }
         }
-        fft(&mut ch.re, &mut ch.im, true);
+        self.fft.run(&mut ch.re, &mut ch.im, true);
         let scale = 0.5 / N as f32;
         for i in 0..N {
             ch.acc[i] += ch.re[i] * self.win[i] * scale;
