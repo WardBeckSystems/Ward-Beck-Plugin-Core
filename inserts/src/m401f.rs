@@ -103,8 +103,9 @@ pub struct M401F {
     tracks: [Track; TRACKS],
     cand: [(f32, f32); TRACKS],
     frame: u64,
-    /// seconds since the last howl was caught (the HOWL lamp)
+    /// seconds since the last howl was caught (the HOWL lamp), and where it was (the screen)
     since: f32,
+    last_hz: f32,
 }
 
 impl M401F {
@@ -113,7 +114,7 @@ impl M401F {
         M401F {
             insert: true, setup: false, depth: 12.0, width: 20.0, sens: 12.0, rate: 0, win, ring: vec![0.0; N], pos: 0, fill: 0,
             re: vec![0.0; N], im: vec![0.0; N], db: vec![-200.0; BINS], fft: Fft::new(N), notches: [Notch::default(); NOTCHES],
-            mem: Vec::new(), tracks: [Track::default(); TRACKS], cand: [(0.0, 0.0); TRACKS], frame: 0, since: 1e9,
+            mem: Vec::new(), tracks: [Track::default(); TRACKS], cand: [(0.0, 0.0); TRACKS], frame: 0, since: 1e9, last_hz: 0.0,
         }
     }
 
@@ -128,6 +129,7 @@ impl M401F {
     /// Why: a howl at `hz` was caught: deepen the notch it is in, or place a new one (static in SETUP while one is free).
     fn catch(&mut self, hz: f32) {
         self.since = 0.0;
+        self.last_hz = hz;
         let half = hz * (2f32.powf(0.5 / self.width) - 1.0);
         if let Some(n) = self.notches.iter_mut().filter(|n| n.on && (n.hz - hz).abs() <= half).min_by(|a, b| (a.hz - hz).abs().total_cmp(&(b.hz - hz).abs())) {
             n.quiet = 0.0;
@@ -336,7 +338,7 @@ impl Dsp for M401F {
         Ok(())
     }
     fn meters(&self) -> Value {
-        let mut v = json!({"lamp": self.insert, "setup": self.setup && self.insert, "howl": self.insert && self.since < 1.0,
+        let mut v = json!({"lamp": self.insert, "setup": self.setup && self.insert, "howl": self.insert && self.since < 1.0, "last_hz": self.last_hz.round(),
                            "count": self.notches.iter().filter(|n| n.on).count(),
                            "notches": self.notches.iter().map(|n| if n.on { json!({"hz": n.hz.round(), "depth_db": n.depth, "fixed": n.fixed}) } else { Value::Null }).collect::<Vec<_>>()});
         for (i, n) in self.notches.iter().enumerate() {
