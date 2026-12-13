@@ -64,6 +64,8 @@ fn worked(id: &str) -> Value {
         "M404F" => json!({"type": "hp", "hz": 120.0, "taps": 1023}),
         "M418" => json!({"ways": 3, "f1": 300.0, "f2": 3000.0, "g2": -3.0, "d3": 1.0}),
         "M426" => json!({"semitones": 12.0, "formant": true, "mix": 50.0}),
+        "CM-14" => json!({"octave": true, "avg": 0, "weight": 1}),
+        "CM-15" => json!({"avg_s": 1.0}),
         _ => json!({}),
     }
 }
@@ -282,6 +284,11 @@ fn every_module_matches_its_golden_file() {
 fn every_working_setting_changes_the_sound() {
     let mut same = Vec::new();
     for m in MODULES {
+        // the analysers (category ANALYZERS: the CM-14, CM-15) pass the audio untouched whatever their setting; their
+        // golden files hold exactly that
+        if m.category == "ANALYZERS" {
+            continue;
+        }
         let d = json!({"i": impulse_case(m.id, &json!({})), "s": steps_case(m.id, &json!({}))});
         let w = json!({"i": impulse_case(m.id, &worked(m.id)), "s": steps_case(m.id, &worked(m.id))});
         let mut diffs = Vec::new();

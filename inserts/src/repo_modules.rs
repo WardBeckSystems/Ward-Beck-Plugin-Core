@@ -17,6 +17,8 @@
 //! - M404F FIR Filter (FIR-Filter.WBSps.ca, wbs-fir-filter)
 //! - M418 Crossover (Crossover.WBSps.ca, wbs-crossover)
 //! - M426 Pitch Shifter (Pitch-Shifter.WBSps.ca, wbs-pitch-shifter): phase vocoder or two read heads
+//! - CM-14 Real-time Analyser (RTA.WBSps.ca, wbs-rta): third-octave / octave bands; the audio passes
+//! - CM-15 Transfer Function Analyser (Transfer-Function.WBSps.ca, wbs-transfer-function), keyed: its KEY the REFERENCE
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -115,6 +117,8 @@ repo_insert!(M402G, wbs_graphic_eq::M402G);
 repo_insert!(M404F, wbs_fir_filter::M404F);
 repo_insert_split!(M418, wbs_crossover::M418);
 repo_insert!(M426, wbs_pitch_shifter::M426);
+repo_insert!(CM14, wbs_rta::CM14);
+repo_insert_keyed!(CM15, wbs_transfer_function::CM15);
 
 #[cfg(test)]
 mod tests {

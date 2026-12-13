@@ -37,3 +37,5 @@ wbs-graphic-eq = { git = "https://github.com/WardBeckSystems/Graphic-EQ.WBSps.ca
 wbs-fir-filter = { git = "https://github.com/WardBeckSystems/FIR-Filter.WBSps.ca" }
 wbs-crossover = { git = "https://github.com/WardBeckSystems/Crossover.WBSps.ca" }
 wbs-pitch-shifter = { git = "https://github.com/WardBeckSystems/Pitch-Shifter.WBSps.ca" }
+wbs-rta = { git = "https://github.com/WardBeckSystems/RTA.WBSps.ca" }
+wbs-transfer-function = { git = "https://github.com/WardBeckSystems/Transfer-Function.WBSps.ca" }

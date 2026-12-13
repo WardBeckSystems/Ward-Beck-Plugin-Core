@@ -2841,6 +2841,8 @@ dependencies = [
  "wbs-parametric-eq",
  "wbs-peak-limiter",
  "wbs-pitch-shifter",
+ "wbs-rta",
+ "wbs-transfer-function",
  "wbs-variable-filter",
 ]
 
@@ -2952,6 +2954,22 @@ dependencies = [
 
 [[package]]
 name = "wbs-pitch-shifter"
+version = "26.12.13"
+dependencies = [
+ "rustfft",
+ "serde_json",
+]
+
+[[package]]
+name = "wbs-rta"
+version = "26.12.13"
+dependencies = [
+ "serde_json",
+ "wbs-filter-design",
+]
+
+[[package]]
+name = "wbs-transfer-function"
 version = "26.12.13"
 dependencies = [
  "rustfft",
