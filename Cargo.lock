@@ -2772,11 +2772,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbs-feedback-suppressor"
+version = "26.12.13"
+dependencies = [
+ "rustfft",
+ "serde_json",
+]
+
+[[package]]
 name = "wbs-inserts"
 version = "26.12.12"
 dependencies = [
  "rustfft",
  "serde_json",
+ "wbs-feedback-suppressor",
  "wbs-m402b",
  "wbs-m404",
  "wbs-m406b",
