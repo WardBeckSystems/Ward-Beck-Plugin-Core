@@ -13,6 +13,8 @@
 //!          needle at −GR (0 = none, −10 = 10 dB off); in, the output
 //!
 //! All: INS (in / out). Meters as the M466's, and `vu` (the output, −20 … +3 on the VU, 0 VU = −20 dBFS).
+//! M466L and M466C take a KEY, as the M466 (XTM.WBSps.ca#133): their detector hears it. The de-esser listens to its
+//! own sibilance only.
 
 use super::m466::Insert as M466;
 use super::{num, Dsp};
@@ -60,7 +62,12 @@ impl M466Part {
 
 impl Dsp for M466Part {
     fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
-        self.inner.process(sample_rate, chans);
+        self.process_keyed(sample_rate, chans, &[]);
+    }
+    /// The M466's KEY on the limiter and the compressor (XTM#133). Why: the detector hears the KEY when there is one.
+    fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+        let key = if self.keyed() { key } else { &[] };
+        self.inner.process_keyed(sample_rate, chans, key);
         let on = self.inner.settings()["insert"].as_bool().unwrap_or(true);
         let g = if on && self.has_makeup() { 10f32.powf(self.makeup_db / 20.0) } else { 1.0 };
         let mut pk = 0f32;
@@ -71,6 +78,9 @@ impl Dsp for M466Part {
             }
         }
         self.out_dbfs = if pk > 1e-6 { 20.0 * pk.log10() } else { -120.0 };
+    }
+    fn keyed(&self) -> bool {
+        self.part != Part::D
     }
     fn settings(&self) -> Value {
         let all = self.inner.settings();

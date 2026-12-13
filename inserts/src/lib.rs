@@ -423,6 +423,20 @@ mod m466 {
     impl Dsp for Insert {
         rate_and_process!();
 
+        /// KEY (XTM.WBSps.ca#133): the detector hears the KEY, the gain element works on the programme. Why: a music
+        /// bed compressed by the presenter's voice, a compressor keyed from a clean feed.
+        fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+            if sample_rate != self.rate && sample_rate > 0 {
+                self.rate = sample_rate;
+                self.dsp.set_sample_rate(sample_rate as f32);
+            }
+            self.dsp.process_keyed(chans, key);
+        }
+
+        fn keyed(&self) -> bool {
+            true
+        }
+
         fn settings(&self) -> Value {
             let s = self.dsp.settings();
             json!({
