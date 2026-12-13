@@ -54,6 +54,7 @@ fn worked(id: &str) -> Value {
         "M401F" => json!({"fixed": [[1000.0, 12.0], [4000.0, 9.0]]}),
         "M425" => json!({"sel": 2, "gain_db": -6.0, "invert": true}),
         "M807" => json!({"time_s": 0.25, "target_db": -24.0, "shape": "s", "go": true}),
+        "M423" => json!({"ms1": 2.5104, "ms2": 7.0, "level2_db": -6.0}),
         "M464V" => json!({"type": "lp", "family": "bes", "slope": 36, "hz": 2000.0}),
         "CTC-1" => json!({"depth": 100.0, "spkr_m": 1.0, "dist_m": 1.5}),
         _ => json!({}),

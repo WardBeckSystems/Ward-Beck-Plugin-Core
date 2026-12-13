@@ -61,6 +61,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
     ModuleDef { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repo_modules::M425(wbs_m425::Trim::new())) },
     ModuleDef { id: "M807", name: "Fade Generator", year: 1972, category: "FADES", make: || Box::new(repo_modules::M807(wbs_m807::Fade::new())) },
+    ModuleDef { id: "M423", name: "Long Delay", year: 2026, category: "DELAY", make: || Box::new(repo_modules::M423(wbs_m423::LongDelay::new())) },
     ModuleDef { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M464V(wbs_variable_filter::M464V::new())) },
     ModuleDef { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::Aec::new()) },
     ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },

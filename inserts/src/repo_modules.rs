@@ -5,6 +5,7 @@
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
 //! - M807 Fade Generator (Fade-Generator.WBSps.ca, wbs-m807)
+//! - M423 Long Delay (Long-Delay.WBSps.ca, wbs-m423)
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
 //! - M417 Ambient Compensator (Ambient-Compensator.WBSps.ca, wbs-ambient-compensator), keyed: its KEY the sensing
@@ -39,6 +40,7 @@ macro_rules! repo_insert {
 
 repo_insert!(M425, wbs_m425::Trim);
 repo_insert!(M807, wbs_m807::Fade);
+repo_insert!(M423, wbs_m423::LongDelay);
 repo_insert!(M464V, wbs_variable_filter::M464V);
 repo_insert!(M401F, wbs_feedback_suppressor::M401F);
 
