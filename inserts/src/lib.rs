@@ -63,7 +63,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M464V(wbs_variable_filter::M464V::new())) },
     ModuleDef { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::Aec::new()) },
     ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
-    ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(m401f::M401F::new()) },
+    ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repo_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
     ModuleDef { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
     ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
@@ -355,8 +355,6 @@ mod m466s;
 /// AEC-1 echo canceller, CTC-1 crosstalk canceller (the PROCESSING rack's ECHO tab).
 mod aec;
 mod ctc;
-/// M401F feedback suppressor (the ECHO tab's second rack; Feedback-Suppressor.WBSps.ca is its face).
-mod m401f;
 /// Crosstalk cancellation: the geometry, the head shadow, and Colin Fahy's Python rewritten for files (CTC-1's library).
 pub mod xtc;
 mod reverb;

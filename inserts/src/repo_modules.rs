@@ -5,6 +5,7 @@
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
+//! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -35,6 +36,7 @@ macro_rules! repo_insert {
 
 repo_insert!(M425, wbs_m425::Trim);
 repo_insert!(M464V, wbs_variable_filter::M464V);
+repo_insert!(M401F, wbs_feedback_suppressor::M401F);
 
 #[cfg(test)]
 mod tests {
