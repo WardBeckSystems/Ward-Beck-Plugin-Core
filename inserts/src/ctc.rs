@@ -21,12 +21,29 @@
 //! few hundred hertz the two ears hear nearly the same thing and cancelling would only pile up bass (the Python
 //! normalises the file afterwards; a live stream cannot). The loop gain is kept under 0.95. Channels go in pairs
 //! (1/2, 3/4 …), an odd last channel straight through. IN out: straight through.
+//!
+//! The geometry, the head shadow and the Python itself (rewritten for files, filtfilt and all) are `xtc.rs`; the notes
+//! (Spatial Intercom's XTC, the worked numbers, what live differs from the file version, the references) are
+//! `inserts/reference/XTC.md`, the Python and its paper `inserts/reference/crosstalk_cancellation/`.
+//!
+//! ROOM (user, 2026-12-12: "its important that there is a room designation there"): every CTC-1 says which room its
+//! speakers are in, A … E, as Spatial Intercom's users and inputs do (A red, B blue, C green, D pink, E amber). The
+//! geometry belongs to that room's speakers, and the reflections of the room decide how well it cancels. Never blank.
+//! Each CTC-1 also keeps the five rooms themselves as Spatial Intercom's Rooms page has them (xtc::Room: simulation
+//! on/off, reflection count, size/depth/height/width, six surface attenuations, high and low shelves), `rooms` in its
+//! settings: kept and handed on with the module; the cancelling does not use them (in Spatial Intercom they drive the
+//! encoder's reflections, before the XTC).
+//!
+//! Spatial Intercom's per-user XTCSettings are taken as they are (centimetres): `dist_spk`, `dist_ears`,
+//! `dist_listener`, `enabled_bin` / `enabled_st` (either on = IN), `accuracy` (undocumented there: carried, not used),
+//! `room` (the user's room), or all of them as one object under `xtc`.
 
 use super::{flag, num, Dsp};
 use serde_json::{json, Map, Value};
 use std::f32::consts::PI;
 
-const C: f32 = 343.2;
+const C: f32 = super::xtc::C as f32;
+use super::xtc::{Room, ROOMS};
 /// the delay line, samples (≥ the largest crosstalk delay at 192 kHz)
 const LINE: usize = 1024;
 
@@ -37,25 +54,16 @@ struct Geometry {
     head_m: f32,
 }
 
-/// The Python's compute_geometry: (d1, d2, θ to the speaker).
+/// The Python's compute_geometry (xtc.rs): (d1, d2, θ to the speaker).
 fn geometry(g: Geometry) -> (f32, f32, f32) {
-    let s = g.spkr_m / 2.0;
-    let l = g.dist_m;
-    let r = g.head_m / 2.0;
-    let theta = (s / (l * l + s * s).sqrt()).acos();
-    let delta_d = r * (PI - 2.0 * theta);
-    let d1 = (l * l + (s - r) * (s - r)).sqrt();
-    (d1, d1 + delta_d, (s / l).atan())
+    let p = super::xtc::geometry(super::xtc::Geometry { spkr_m: g.spkr_m as f64, dist_m: g.dist_m as f64, head_m: g.head_m as f64 });
+    (p.d1 as f32, p.d2 as f32, p.azimuth as f32)
 }
 
-/// The Python's headshadow_filter_coefficients: b0, b1, a1 (y = b0 x + b1 x₋₁ − a1 y₋₁).
+/// The Python's headshadow_filter_coefficients (xtc.rs): b0, b1, a1 (y = b0 x + b1 x₋₁ − a1 y₋₁).
 fn headshadow(theta: f32, r: f32, sr: f32) -> (f32, f32, f32) {
-    let theta = theta + PI / 2.0;
-    let (theta0, alpha_min) = (2.618f32, 0.5f32);
-    let w0 = C / r;
-    let alpha = 1.0 + alpha_min / 2.0 + (1.0 - alpha_min / 2.0) * (theta * PI / theta0).cos();
-    let k = w0 / sr;
-    ((alpha + k) / (1.0 + k), (-alpha + k) / (1.0 + k), -(1.0 - k) / (1.0 + k))
+    let (b0, b1, a1) = super::xtc::headshadow(theta as f64, r as f64, sr as f64);
+    (b0 as f32, b1 as f32, a1 as f32)
 }
 
 /// One cancelling path's state: the head shadow and the low cut.
@@ -82,6 +90,12 @@ impl Pair {
 
 pub struct Ctc {
     insert: bool,
+    /// which room the speakers are in, A … E
+    room: &'static str,
+    /// the five rooms, A … E (Spatial Intercom's RoomData)
+    rooms: [Room; 5],
+    /// Spatial Intercom's `accuracy`, carried
+    accuracy: f32,
     geo: Geometry,
     depth: f32,
     low_hz: f32,
@@ -100,6 +114,9 @@ impl Ctc {
     pub fn new() -> Ctc {
         let mut c = Ctc {
             insert: true,
+            room: "A",
+            rooms: ROOMS.map(|(l, _)| Room::new(l).unwrap()),
+            accuracy: 1000.0,
             // the Python's defaults: laptop speakers a foot apart, 22 in away, a 21.5 cm head
             geo: Geometry { spkr_m: 0.3048, dist_m: 0.5588, head_m: 0.215 },
             depth: 70.0,
@@ -190,16 +207,58 @@ impl Dsp for Ctc {
         self.level = peak.max(self.level * 0.9);
     }
     fn settings(&self) -> Value {
-        json!({"insert": self.insert, "spkr_m": self.geo.spkr_m, "dist_m": self.geo.dist_m, "head_m": self.geo.head_m,
+        let rooms: Map<String, Value> = self.rooms.iter().map(|r| (r.letter.to_string(), r.to_json())).collect();
+        json!({"insert": self.insert, "room": self.room, "rooms": rooms, "spkr_m": self.geo.spkr_m, "dist_m": self.geo.dist_m, "head_m": self.geo.head_m,
                "depth": self.depth, "low_hz": self.low_hz})
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+        // Spatial Intercom's XTCSettings as one object: its fields, set as if given here
+        let mut flat = c.clone();
+        if let Some(x) = flat.remove("xtc") {
+            for (k, v) in x.as_object().ok_or("xtc must be an object of Spatial Intercom XTC settings")? {
+                flat.entry(k.clone()).or_insert(v.clone());
+            }
+        }
         let mut geo = self.geo;
         let (mut depth, mut low) = (self.depth, self.low_hz);
         let mut insert = self.insert;
-        for (k, v) in c {
+        let (mut room, mut accuracy, mut rooms) = (self.room, self.accuracy, self.rooms);
+        let (mut bin, mut st) = (None, None);
+        for (k, v) in &flat {
             match k.as_str() {
                 "insert" => insert = flag(k, v)?,
+                "room" => {
+                    let s = v.as_str().ok_or("room must be a letter, A … E")?.trim().to_ascii_uppercase();
+                    let s = s.strip_prefix("ROOM").unwrap_or(&s).trim().to_string();
+                    room = Room::new(&s).ok_or_else(|| format!("room '{s}' is not one of A … E"))?.letter;
+                }
+                // Spatial Intercom's rooms: {"A": RoomData, …}, a node.rooms list, or one RoomData with its letter
+                "rooms" | "room_data" => {
+                    let list: Vec<(Option<String>, &Value)> = match v {
+                        Value::Array(a) => a.iter().map(|r| (None, r)).collect(),
+                        Value::Object(o) if o.contains_key("letter") => vec![(None, v)],
+                        Value::Object(o) => o.iter().map(|(l, r)| (Some(l.clone()), r)).collect(),
+                        _ => return Err(format!("{k} must be Spatial Intercom RoomData")),
+                    };
+                    for (key, data) in list {
+                        let letter = key.or_else(|| data.get("letter").and_then(|l| l.as_str()).map(str::to_string))
+                            .ok_or("a room without its letter")?;
+                        let i = ROOMS.iter().position(|(l, _)| l.eq_ignore_ascii_case(letter.trim()))
+                            .ok_or_else(|| format!("room '{letter}' is not one of A … E"))?;
+                        let mut d = data.clone();
+                        if let Some(o) = d.as_object_mut() {
+                            o.remove("letter");
+                        }
+                        rooms[i].set_json(&d)?;
+                    }
+                }
+                // Spatial Intercom's XTCSettings, centimetres
+                "dist_spk" => geo.spkr_m = num(k, v, 10.0, 500.0)? / 100.0,
+                "dist_listener" => geo.dist_m = num(k, v, 20.0, 500.0)? / 100.0,
+                "dist_ears" => geo.head_m = num(k, v, 12.0, 30.0)? / 100.0,
+                "enabled_bin" => bin = Some(flag(k, v)?),
+                "enabled_st" => st = Some(flag(k, v)?),
+                "accuracy" => accuracy = num(k, v, 0.0, 1e9)?,
                 "spkr_m" => geo.spkr_m = num(k, v, 0.1, 5.0)?,
                 "dist_m" => geo.dist_m = num(k, v, 0.2, 5.0)?,
                 "head_m" => geo.head_m = num(k, v, 0.12, 0.3)?,
@@ -212,7 +271,13 @@ impl Dsp for Ctc {
         if geo.head_m >= geo.spkr_m {
             return Err(format!("HEAD {} m is not less than SPKR {} m", geo.head_m, geo.spkr_m));
         }
+        if bin.is_some() || st.is_some() {
+            insert = bin.unwrap_or(false) || st.unwrap_or(false);
+        }
         self.insert = insert;
+        self.room = room;
+        self.rooms = rooms;
+        self.accuracy = accuracy;
         self.geo = geo;
         self.depth = depth;
         self.low_hz = low;
@@ -221,7 +286,7 @@ impl Dsp for Ctc {
     }
     fn meters(&self) -> Value {
         let fs = if self.rate > 0 { self.rate } else { 48000 } as f32;
-        json!({"lamp": self.insert, "delay_us": (self.delay / fs * 1e6).round(), "atten": self.atten,
+        json!({"lamp": self.insert, "room": self.room, "delay_us": (self.delay / fs * 1e6).round(), "atten": self.atten,
                "cancel_db": 20.0 * self.level.max(1e-6).log10(), "active": self.insert && self.level > 0.001})
     }
 }
@@ -277,6 +342,38 @@ mod tests {
         let with: Vec<f32> = room(&l).iter().zip(&r).map(|(x, y)| x + y).collect();
         assert!(pk(&with) < 0.35 * pk(&without), "crosstalk {} → {}", pk(&without), pk(&with));
         assert!(l.iter().chain(r.iter()).all(|s| s.is_finite() && s.abs() < 4.0));
+    }
+
+    #[test]
+    fn spatial_intercom_settings_and_room() {
+        let mut c = Ctc::new();
+        assert_eq!(c.settings()["room"], "A");
+        let xtc = json!({"xtc": {"enabled_bin": false, "enabled_st": true, "dist_spk": 42, "dist_ears": 21.5,
+                                 "dist_listener": 60, "accuracy": 1000}, "room": "ROOM c"});
+        c.set(xtc.as_object().unwrap()).unwrap();
+        let s = c.settings();
+        assert_eq!(s["room"], "C");
+        assert_eq!(s["insert"], true);
+        assert!((s["spkr_m"].as_f64().unwrap() - 0.42).abs() < 1e-6 && (s["dist_m"].as_f64().unwrap() - 0.6).abs() < 1e-6);
+        // Spatial Intercom's desk: 211 µs of crosstalk
+        assert!((c.meters()["delay_us"].as_f64().unwrap() - 211.0).abs() <= 1.0);
+        assert!(c.set(json!({"room": "F"}).as_object().unwrap()).is_err());
+        // the rooms page: one room by its letter, the rest as they were; a bad value changes nothing
+        c.set(json!({"rooms": [{"letter": "C", "enabled": true, "reflections": 64, "room": {"size": 12.5}}]}).as_object().unwrap()).unwrap();
+        let s = c.settings();
+        assert_eq!(s["rooms"]["C"]["reflections"], 64.0);
+        assert_eq!(s["rooms"]["C"]["room"]["size"], 12.5);
+        assert_eq!(s["rooms"]["A"]["enabled"], false);
+        assert!(c.set(json!({"room": "B", "rooms": {"B": {"attn": {"floor": 2}}}}).as_object().unwrap()).is_err());
+        assert_eq!(c.settings()["room"], "C");
+        // what it says it is, it takes back
+        let all = c.settings();
+        let mut d = Ctc::new();
+        d.set(all.as_object().unwrap()).unwrap();
+        assert_eq!(d.settings(), all);
+        assert!(c.set(json!({"room": ""}).as_object().unwrap()).is_err());
+        c.set(json!({"enabled_bin": false, "enabled_st": false}).as_object().unwrap()).unwrap();
+        assert_eq!(c.settings()["insert"], false);
     }
 
     #[test]

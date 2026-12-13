@@ -352,6 +352,8 @@ mod m466s;
 /// AEC-1 echo canceller, CTC-1 crosstalk canceller (the PROCESSING rack's ECHO tab).
 mod aec;
 mod ctc;
+/// Crosstalk cancellation: the geometry, the head shadow, and Colin Fahy's Python rewritten for files (CTC-1's library).
+pub mod xtc;
 mod reverb;
 mod delay;
 mod rma404;
