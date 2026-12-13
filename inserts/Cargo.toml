@@ -6,7 +6,7 @@ name = "wbs-inserts"
 version = "26.12.12"
 edition = "2021"
 license = "Apache-2.0"
-description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M406B, M467, M466S, AEC-1, CTC-1; xtc: crosstalk cancellation) as chained inserts with JSON settings"
+description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M406B, M467, M466S, AEC-1, CTC-1, M401F; xtc: crosstalk cancellation) as chained inserts with JSON settings"
 publish = false
 
 [dependencies]
