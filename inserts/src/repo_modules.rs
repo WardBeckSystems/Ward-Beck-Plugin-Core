@@ -4,6 +4,7 @@
 //! only hands them on.
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
+//! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -33,6 +34,7 @@ macro_rules! repo_insert {
 }
 
 repo_insert!(M425, wbs_m425::Trim);
+repo_insert!(M464V, wbs_variable_filter::M464V);
 
 #[cfg(test)]
 mod tests {
@@ -49,5 +51,16 @@ mod tests {
         let mut b = vec![0.5f32; 64];
         i.dsp.process(48000, &mut [&mut a, &mut b]);
         assert_eq!((a[10], b[10]), (0.5, -0.5));
+    }
+
+    #[test]
+    fn m464v_is_an_insert_that_cuts() {
+        let mut i = Insert::new("M464V").expect("M464V is listed");
+        i.dsp.set(json!({"type": "hp", "family": "bw", "slope": 48, "hz": 1000.0}).as_object().unwrap()).unwrap();
+        // 250 Hz two octaves under a 48 dB/oct corner: about −96 dB
+        let mut a: Vec<f32> = (0..48000).map(|n| (std::f32::consts::TAU * 250.0 * n as f32 / 48000.0).sin()).collect();
+        i.dsp.process(48000, &mut [&mut a]);
+        assert!(a[24000..].iter().all(|x| x.abs() < 1e-3));
+        assert_eq!(i.dsp.meters()["order"], 8);
     }
 }

@@ -2787,6 +2787,7 @@ dependencies = [
  "wbs-m464",
  "wbs-m466",
  "wbs-m467",
+ "wbs-variable-filter",
 ]
 
 [[package]]
@@ -2856,6 +2857,13 @@ dependencies = [
  "nih_plug",
  "nih_plug_egui",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wbs-variable-filter"
+version = "26.12.13"
+dependencies = [
  "serde_json",
 ]
 

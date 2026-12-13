@@ -52,6 +52,7 @@ fn worked(id: &str) -> Value {
         "AEC-1" => json!({"suppress_db": 30.0, "tail_ms": 50.0}),
         "M401F" => json!({"fixed": [[1000.0, 12.0], [4000.0, 9.0]]}),
         "M425" => json!({"sel": 2, "gain_db": -6.0, "invert": true}),
+        "M464V" => json!({"type": "lp", "family": "bes", "slope": 36, "hz": 2000.0}),
         "CTC-1" => json!({"depth": 100.0, "spkr_m": 1.0, "dist_m": 1.5}),
         _ => json!({}),
     }
