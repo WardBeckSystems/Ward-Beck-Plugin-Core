@@ -49,6 +49,8 @@ fn worked(id: &str) -> Value {
         "DLY-1K" => json!({"ms": 10.0}),
         "RMA-404" => json!({"hum": true, "crosstalk": true}),
         "SONIC" => json!({"magic": 0.5}),
+        "AEC-1" => json!({"suppress_db": 30.0, "tail_ms": 50.0}),
+        "CTC-1" => json!({"depth": 100.0, "spkr_m": 1.0, "dist_m": 1.5}),
         _ => json!({}),
     }
 }
@@ -82,7 +84,13 @@ fn run(id: &str, settings: &Value, input: &[Vec<f32>; 2]) -> [Vec<f32>; 2] {
         let end = (i + BLOCK).min(n);
         let (l, r) = out.split_at_mut(1);
         let mut chans: [&mut [f32]; 2] = [&mut l[0][i..end], &mut r[0][i..end]];
-        ins.dsp.process(RATE, &mut chans);
+        if id == "AEC-1" {
+            // the echo canceller cancels only against its KEY: keyed from its own input (the whole signal is echo)
+            let key = [input[0][i..end].to_vec(), input[1][i..end].to_vec()];
+            ins.dsp.process_keyed(RATE, &mut chans, &[&key[0], &key[1]]);
+        } else {
+            ins.dsp.process(RATE, &mut chans);
+        }
         i = end;
     }
     out

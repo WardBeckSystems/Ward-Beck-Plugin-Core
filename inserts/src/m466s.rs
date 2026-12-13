@@ -52,7 +52,7 @@ impl Default for Settings {
 }
 
 /// An in-place radix-2 FFT (`inv`: the inverse, unscaled).
-fn fft(re: &mut [f32], im: &mut [f32], inv: bool) {
+pub(crate) fn fft(re: &mut [f32], im: &mut [f32], inv: bool) {
     let n = re.len();
     let mut j = 0;
     for i in 1..n {
