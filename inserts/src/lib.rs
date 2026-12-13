@@ -67,6 +67,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
     ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repo_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
     ModuleDef { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M417(wbs_ambient_compensator::M417::new())) },
+    ModuleDef { id: "M466P", name: "Peak Limiter Module", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M466P(wbs_peak_limiter::M466P::new())) },
     ModuleDef { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
     ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },

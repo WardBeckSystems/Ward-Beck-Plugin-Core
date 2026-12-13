@@ -10,6 +10,7 @@
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
 //! - M417 Ambient Compensator (Ambient-Compensator.WBSps.ca, wbs-ambient-compensator), keyed: its KEY the sensing
 //!   microphone
+//! - M466P Peak Limiter Module (Peak-Limiter.WBSps.ca, wbs-peak-limiter): look-ahead, on the true peak
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -43,6 +44,7 @@ repo_insert!(M807, wbs_m807::Fade);
 repo_insert!(M423, wbs_m423::LongDelay);
 repo_insert!(M464V, wbs_variable_filter::M464V);
 repo_insert!(M401F, wbs_feedback_suppressor::M401F);
+repo_insert!(M466P, wbs_peak_limiter::M466P);
 
 /// Makes keyed insert `$name` over the repo crate's type `$ty` (it also has `process_keyed` and `keyed`). Why: a module
 /// with a KEY input (the M417's sensing microphone) is handed its KEY too.

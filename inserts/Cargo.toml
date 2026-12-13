@@ -30,3 +30,4 @@ wbs-m423 = { git = "https://github.com/WardBeckSystems/Long-Delay.WBSps.ca" }
 wbs-variable-filter = { git = "https://github.com/WardBeckSystems/Variable-Filter.WBSps.ca" }
 wbs-feedback-suppressor = { git = "https://github.com/WardBeckSystems/Feedback-Suppressor.WBSps.ca" }
 wbs-ambient-compensator = { git = "https://github.com/WardBeckSystems/Ambient-Compensator.WBSps.ca" }
+wbs-peak-limiter = { git = "https://github.com/WardBeckSystems/Peak-Limiter.WBSps.ca" }

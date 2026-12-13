@@ -2806,6 +2806,7 @@ dependencies = [
  "wbs-m466",
  "wbs-m467",
  "wbs-m807",
+ "wbs-peak-limiter",
  "wbs-variable-filter",
 ]
 
@@ -2890,6 +2891,13 @@ dependencies = [
  "nih_plug",
  "nih_plug_egui",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wbs-peak-limiter"
+version = "26.12.13"
+dependencies = [
  "serde_json",
 ]
 
