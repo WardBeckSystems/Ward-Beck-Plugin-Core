@@ -58,6 +58,7 @@ fn worked(id: &str) -> Value {
         "M423" => json!({"ms1": 2.5104, "ms2": 7.0, "level2_db": -6.0}),
         "M464V" => json!({"type": "lp", "family": "bes", "slope": 36, "hz": 2000.0}),
         "CTC-1" => json!({"depth": 100.0, "spkr_m": 1.0, "dist_m": 1.5}),
+        "M462P" => json!({"sel": 9, "gain_db": 6.0, "q": 2.0, "bands": [{"shape": "ls", "gain_db": 4.0}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {"shape": "notch", "q": 8.0}, {}, {}, {}, {}, {}, {}, {}, {"shape": "flat", "q": 0.7, "gain_db": -5.0}]}),
         _ => json!({}),
     }
 }

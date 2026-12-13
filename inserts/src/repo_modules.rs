@@ -11,6 +11,7 @@
 //! - M417 Ambient Compensator (Ambient-Compensator.WBSps.ca, wbs-ambient-compensator), keyed: its KEY the sensing
 //!   microphone
 //! - M466P Peak Limiter Module (Peak-Limiter.WBSps.ca, wbs-peak-limiter): look-ahead, on the true peak
+//! - M462P Parametric Equalizer (Parametric-EQ.WBSps.ca, wbs-parametric-eq)
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -75,6 +76,7 @@ macro_rules! repo_insert_keyed {
 }
 
 repo_insert_keyed!(M417, wbs_ambient_compensator::M417);
+repo_insert!(M462P, wbs_parametric_eq::M462P);
 
 #[cfg(test)]
 mod tests {
@@ -113,5 +115,16 @@ mod tests {
         i.dsp.process(48000, &mut [&mut a]);
         assert!(a[24000..].iter().all(|x| x.abs() < 1e-3));
         assert_eq!(i.dsp.meters()["order"], 8);
+    }
+
+    #[test]
+    fn m462p_is_an_insert_that_boosts_its_band() {
+        let mut i = Insert::new("M462P").expect("M462P is listed");
+        i.dsp.set(json!({"sel": 3, "hz": 1000.0, "gain_db": 12.0, "q": 1.0}).as_object().unwrap()).unwrap();
+        let mut a: Vec<f32> = (0..48000).map(|n| 0.1 * (std::f32::consts::TAU * 1000.0 * n as f32 / 48000.0).sin()).collect();
+        i.dsp.process(48000, &mut [&mut a]);
+        let peak = a[24000..].iter().fold(0f32, |m, x| m.max(x.abs()));
+        assert!((20.0 * (peak / 0.1).log10() - 12.0).abs() < 0.1, "{peak}");
+        assert_eq!(i.dsp.settings()["bands"].as_array().unwrap().len(), 32);
     }
 }

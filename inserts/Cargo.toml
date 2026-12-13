@@ -31,3 +31,4 @@ wbs-variable-filter = { git = "https://github.com/WardBeckSystems/Variable-Filte
 wbs-feedback-suppressor = { git = "https://github.com/WardBeckSystems/Feedback-Suppressor.WBSps.ca" }
 wbs-ambient-compensator = { git = "https://github.com/WardBeckSystems/Ambient-Compensator.WBSps.ca" }
 wbs-peak-limiter = { git = "https://github.com/WardBeckSystems/Peak-Limiter.WBSps.ca" }
+wbs-parametric-eq = { git = "https://github.com/WardBeckSystems/Parametric-EQ.WBSps.ca" }
