@@ -51,6 +51,7 @@ fn worked(id: &str) -> Value {
         "SONIC" => json!({"magic": 0.5}),
         "AEC-1" => json!({"suppress_db": 30.0, "tail_ms": 50.0}),
         "M401F" => json!({"fixed": [[1000.0, 12.0], [4000.0, 9.0]]}),
+        "M425" => json!({"sel": 2, "gain_db": -6.0, "invert": true}),
         "CTC-1" => json!({"depth": 100.0, "spkr_m": 1.0, "dist_m": 1.5}),
         _ => json!({}),
     }

@@ -23,3 +23,5 @@ wbs-m464 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High
 wbs-m406b = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compressor-Limiter", default-features = false }
 wbs-m402b = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Effects-Equalizer", default-features = false }
 wbs-m404 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer", default-features = false }
+# The new modules' DSP, each in its own repo <Function>.WBSps.ca/rust (repo_modules.rs)
+wbs-m425 = { git = "https://github.com/WardBeckSystems/Trim.WBSps.ca" }

@@ -59,6 +59,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::D)) },
     ModuleDef { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::C)) },
     ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
+    ModuleDef { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repo_modules::M425(wbs_m425::Trim::new())) },
     ModuleDef { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::Aec::new()) },
     ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
     ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(m401f::M401F::new()) },
@@ -363,6 +364,8 @@ mod rma404;
 /// SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
 pub mod sonic;
 mod m466parts;
+/// The modules whose DSP is in their own repo (M425 Trim.WBSps.ca …).
+mod repo_modules;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
 mod m466 {
