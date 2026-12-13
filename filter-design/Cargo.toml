@@ -1,0 +1,13 @@
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# The filter sections the Ward-Beck DSP modules share (biquads, analogue prototypes, magnitude-matched and cookbook
+# sections). Module repos take it by git URL (Ward-Beck-Plugin-Core), never from each other (the modules are
+# independent: shared code is Plugin-Core's). WBSps.ca/.cargo/config.toml points it at this folder.
+[package]
+name = "wbs-filter-design"
+version = "26.12.13"
+edition = "2021"
+license = "Apache-2.0"
+description = "Ward-Beck filter sections: f64 biquads and cascades, Butterworth / Bessel / Linkwitz-Riley prototypes to order 16, magnitude-matched and cookbook sections"
+publish = false
+
+[dependencies]
