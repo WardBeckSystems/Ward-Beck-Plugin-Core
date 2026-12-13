@@ -7,6 +7,8 @@
 //! - M807 Fade Generator (Fade-Generator.WBSps.ca, wbs-m807)
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
+//! - M417 Ambient Compensator (Ambient-Compensator.WBSps.ca, wbs-ambient-compensator), keyed: its KEY the sensing
+//!   microphone
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -39,6 +41,36 @@ repo_insert!(M425, wbs_m425::Trim);
 repo_insert!(M807, wbs_m807::Fade);
 repo_insert!(M464V, wbs_variable_filter::M464V);
 repo_insert!(M401F, wbs_feedback_suppressor::M401F);
+
+/// Makes keyed insert `$name` over the repo crate's type `$ty` (it also has `process_keyed` and `keyed`). Why: a module
+/// with a KEY input (the M417's sensing microphone) is handed its KEY too.
+macro_rules! repo_insert_keyed {
+    ($name:ident, $ty:ty) => {
+        pub struct $name(pub $ty);
+        impl Dsp for $name {
+            fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
+                self.0.process(sample_rate, chans)
+            }
+            fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+                self.0.process_keyed(sample_rate, chans, key)
+            }
+            fn keyed(&self) -> bool {
+                self.0.keyed()
+            }
+            fn settings(&self) -> Value {
+                self.0.settings()
+            }
+            fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+                self.0.set(c)
+            }
+            fn meters(&self) -> Value {
+                self.0.meters()
+            }
+        }
+    };
+}
+
+repo_insert_keyed!(M417, wbs_ambient_compensator::M417);
 
 #[cfg(test)]
 mod tests {

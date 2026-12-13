@@ -28,3 +28,4 @@ wbs-m425 = { git = "https://github.com/WardBeckSystems/Trim.WBSps.ca" }
 wbs-m807 = { git = "https://github.com/WardBeckSystems/Fade-Generator.WBSps.ca" }
 wbs-variable-filter = { git = "https://github.com/WardBeckSystems/Variable-Filter.WBSps.ca" }
 wbs-feedback-suppressor = { git = "https://github.com/WardBeckSystems/Feedback-Suppressor.WBSps.ca" }
+wbs-ambient-compensator = { git = "https://github.com/WardBeckSystems/Ambient-Compensator.WBSps.ca" }
