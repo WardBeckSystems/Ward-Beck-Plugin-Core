@@ -13,6 +13,9 @@
 //! - M466P Peak Limiter Module (Peak-Limiter.WBSps.ca, wbs-peak-limiter): look-ahead, on the true peak
 //! - M406L Leveler (Leveler.WBSps.ca, wbs-leveler): slow AGC to a loudness target
 //! - M462P Parametric Equalizer (Parametric-EQ.WBSps.ca, wbs-parametric-eq)
+//! - M402G Graphic Equalizer (Graphic-EQ.WBSps.ca, wbs-graphic-eq)
+//! - M404F FIR Filter (FIR-Filter.WBSps.ca, wbs-fir-filter)
+//! - M418 Crossover (Crossover.WBSps.ca, wbs-crossover)
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -78,7 +81,38 @@ macro_rules! repo_insert_keyed {
 }
 
 repo_insert_keyed!(M417, wbs_ambient_compensator::M417);
+
+/// Makes split insert `$name` over the repo crate's type `$ty` (it also has `ways` and `split`). Why: a module that
+/// splits its input into ways (the M418 Crossover, XTM.WBSps.ca#127) is asked for its ways by the Tap's racks.
+macro_rules! repo_insert_split {
+    ($name:ident, $ty:ty) => {
+        pub struct $name(pub $ty);
+        impl Dsp for $name {
+            fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
+                self.0.process(sample_rate, chans)
+            }
+            fn ways(&self) -> usize {
+                self.0.ways
+            }
+            fn split(&mut self, sample_rate: u32, input: &[&[f32]], outs: &mut Vec<Vec<Vec<f32>>>) {
+                self.0.split(sample_rate, input, outs)
+            }
+            fn settings(&self) -> Value {
+                self.0.settings()
+            }
+            fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+                self.0.set(c)
+            }
+            fn meters(&self) -> Value {
+                self.0.meters()
+            }
+        }
+    };
+}
 repo_insert!(M462P, wbs_parametric_eq::M462P);
+repo_insert!(M402G, wbs_graphic_eq::M402G);
+repo_insert!(M404F, wbs_fir_filter::M404F);
+repo_insert_split!(M418, wbs_crossover::M418);
 
 #[cfg(test)]
 mod tests {
@@ -128,5 +162,45 @@ mod tests {
         let peak = a[24000..].iter().fold(0f32, |m, x| m.max(x.abs()));
         assert!((20.0 * (peak / 0.1).log10() - 12.0).abs() < 0.1, "{peak}");
         assert_eq!(i.dsp.settings()["bands"].as_array().unwrap().len(), 32);
+    }
+
+    /// Why: the M402G is listed and a fader moves its centre by its reading (its solve runs through the insert).
+    #[test]
+    fn m402g_is_an_insert_whose_centre_reads_its_fader() {
+        let mut ins = crate::Insert::new("M402G").expect("M402G listed");
+        ins.dsp.set(serde_json::json!({"g18": 6.0}).as_object().unwrap()).unwrap();
+        let n = 48000;
+        let mut x: Vec<f32> = (0..n).map(|i| (std::f64::consts::TAU * 1000.0 * i as f64 / 48000.0).sin() as f32 * 0.1).collect();
+        ins.dsp.process(48000, &mut [&mut x[..]]);
+        let rms = (x[n / 2..].iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / (n / 2) as f64).sqrt();
+        let db = 20.0 * (rms / (0.1 / 2f64.sqrt())).log10();
+        assert!((db - 6.0).abs() < 0.1, "{db}");
+    }
+
+    /// Why: the M404F is listed, delays by its block and reports it.
+    #[test]
+    fn m404f_is_an_insert_that_reports_its_latency() {
+        let mut ins = crate::Insert::new("M404F").expect("M404F listed");
+        ins.dsp.set(serde_json::json!({"coefs": "1"}).as_object().unwrap()).unwrap();
+        let mut x = vec![0f32; 1024];
+        x[0] = 1.0;
+        ins.dsp.process(48000, &mut [&mut x[..]]);
+        assert_eq!(ins.dsp.meters()["latency"], serde_json::json!(256));
+        assert!((x[256] - 1.0).abs() < 1e-6 && x[..256].iter().all(|v| *v == 0.0));
+    }
+
+    /// Why: the M418 is listed, splits into its ways (through Pre too), and the ways sum flat.
+    #[test]
+    fn m418_is_an_insert_that_splits_into_ways() {
+        let mut ins = crate::Insert::new("M418").expect("M418 listed");
+        ins.dsp.set(serde_json::json!({"ways": 3, "f1": 300.0, "f2": 3000.0}).as_object().unwrap()).unwrap();
+        assert_eq!(ins.dsp.ways(), 3);
+        let x: Vec<f32> = (0..4800).map(|i| (std::f64::consts::TAU * 1000.0 * i as f64 / 48000.0).sin() as f32).collect();
+        let mut outs = Vec::new();
+        ins.dsp.split(48000, &[&x[..]], &mut outs);
+        assert_eq!(outs.len(), 3);
+        let sum: Vec<f32> = (0..x.len()).map(|i| outs.iter().map(|o| o[0][i]).sum()).collect();
+        let rms = |s: &[f32]| (s.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / s.len() as f64).sqrt();
+        assert!((20.0 * (rms(&sum[2400..]) / rms(&x[2400..])).log10()).abs() < 0.05);
     }
 }

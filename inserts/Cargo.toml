@@ -33,3 +33,6 @@ wbs-ambient-compensator = { git = "https://github.com/WardBeckSystems/Ambient-Co
 wbs-peak-limiter = { git = "https://github.com/WardBeckSystems/Peak-Limiter.WBSps.ca" }
 wbs-leveler = { git = "https://github.com/WardBeckSystems/Leveler.WBSps.ca" }
 wbs-parametric-eq = { git = "https://github.com/WardBeckSystems/Parametric-EQ.WBSps.ca" }
+wbs-graphic-eq = { git = "https://github.com/WardBeckSystems/Graphic-EQ.WBSps.ca" }
+wbs-fir-filter = { git = "https://github.com/WardBeckSystems/FIR-Filter.WBSps.ca" }
+wbs-crossover = { git = "https://github.com/WardBeckSystems/Crossover.WBSps.ca" }
