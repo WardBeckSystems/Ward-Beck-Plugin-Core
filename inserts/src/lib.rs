@@ -95,6 +95,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
     ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
     ModuleDef { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
+    ModuleDef { id: "M426", name: "Pitch Shifter", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M426(wbs_pitch_shifter::M426::new())) },
 ];
 
 pub fn modules_json() -> Value {

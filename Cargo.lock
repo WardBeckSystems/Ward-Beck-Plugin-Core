@@ -2779,11 +2779,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbs-crossover"
+version = "26.12.13"
+dependencies = [
+ "serde_json",
+ "wbs-filter-design",
+]
+
+[[package]]
 name = "wbs-feedback-suppressor"
 version = "26.12.13"
 dependencies = [
  "rustfft",
  "serde_json",
+]
+
+[[package]]
+name = "wbs-filter-design"
+version = "26.12.13"
+
+[[package]]
+name = "wbs-fir-filter"
+version = "26.12.13"
+dependencies = [
+ "rustfft",
+ "serde_json",
+]
+
+[[package]]
+name = "wbs-graphic-eq"
+version = "26.12.13"
+dependencies = [
+ "serde_json",
+ "wbs-filter-design",
 ]
 
 [[package]]
@@ -2793,7 +2821,10 @@ dependencies = [
  "rustfft",
  "serde_json",
  "wbs-ambient-compensator",
+ "wbs-crossover",
  "wbs-feedback-suppressor",
+ "wbs-fir-filter",
+ "wbs-graphic-eq",
  "wbs-leveler",
  "wbs-m402b",
  "wbs-m404",
@@ -2809,6 +2840,7 @@ dependencies = [
  "wbs-m807",
  "wbs-parametric-eq",
  "wbs-peak-limiter",
+ "wbs-pitch-shifter",
  "wbs-variable-filter",
 ]
 
@@ -2908,7 +2940,7 @@ name = "wbs-parametric-eq"
 version = "26.12.13"
 dependencies = [
  "serde_json",
- "wbs-variable-filter",
+ "wbs-filter-design",
 ]
 
 [[package]]
@@ -2919,10 +2951,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbs-pitch-shifter"
+version = "26.12.13"
+dependencies = [
+ "rustfft",
+ "serde_json",
+]
+
+[[package]]
 name = "wbs-variable-filter"
 version = "26.12.13"
 dependencies = [
  "serde_json",
+ "wbs-filter-design",
 ]
 
 [[package]]

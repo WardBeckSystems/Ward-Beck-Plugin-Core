@@ -16,6 +16,7 @@
 //! - M402G Graphic Equalizer (Graphic-EQ.WBSps.ca, wbs-graphic-eq)
 //! - M404F FIR Filter (FIR-Filter.WBSps.ca, wbs-fir-filter)
 //! - M418 Crossover (Crossover.WBSps.ca, wbs-crossover)
+//! - M426 Pitch Shifter (Pitch-Shifter.WBSps.ca, wbs-pitch-shifter): phase vocoder or two read heads
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repo_insert!` line.
 
@@ -113,6 +114,7 @@ repo_insert!(M462P, wbs_parametric_eq::M462P);
 repo_insert!(M402G, wbs_graphic_eq::M402G);
 repo_insert!(M404F, wbs_fir_filter::M404F);
 repo_insert_split!(M418, wbs_crossover::M418);
+repo_insert!(M426, wbs_pitch_shifter::M426);
 
 #[cfg(test)]
 mod tests {

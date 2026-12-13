@@ -63,6 +63,7 @@ fn worked(id: &str) -> Value {
         "M402G" => json!({"g1": 6.0, "g10": -6.0, "g18": 4.0, "g24": -3.0, "g31": 3.0}),
         "M404F" => json!({"type": "hp", "hz": 120.0, "taps": 1023}),
         "M418" => json!({"ways": 3, "f1": 300.0, "f2": 3000.0, "g2": -3.0, "d3": 1.0}),
+        "M426" => json!({"semitones": 12.0, "formant": true, "mix": 50.0}),
         _ => json!({}),
     }
 }
