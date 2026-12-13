@@ -33,6 +33,23 @@ pub trait Dsp: Send {
     fn keyed(&self) -> bool {
         false
     }
+    /// The outputs it splits its input into (a crossover's ways); 1: an insert, processed in place.
+    /// Why: the M418 Crossover (XTM.WBSps.ca#127) writes each way as its own flow (the Tap's racks).
+    fn ways(&self) -> usize {
+        1
+    }
+    /// Splits planar `input` into `ways()` outputs in `outs` (each as many channels and frames; resized here).
+    /// The default: one output, the input processed. Why: a host that writes ways calls this for every module.
+    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outs: &mut Vec<Vec<Vec<f32>>>) {
+        outs.resize_with(1, Vec::new);
+        outs[0].resize_with(input.len(), Vec::new);
+        for (o, i) in outs[0].iter_mut().zip(input) {
+            o.clear();
+            o.extend_from_slice(i);
+        }
+        let mut sl: Vec<&mut [f32]> = outs[0].iter_mut().map(|c| c.as_mut_slice()).collect();
+        self.process(sample_rate, &mut sl);
+    }
 }
 
 /// A module that can be inserted.
@@ -306,6 +323,21 @@ impl Dsp for Pre {
     }
     fn keyed(&self) -> bool {
         self.inner.keyed()
+    }
+    fn ways(&self) -> usize {
+        self.inner.ways()
+    }
+    /// The preamp on the input, the module's split, the output stage on each way.
+    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outs: &mut Vec<Vec<Vec<f32>>>) {
+        let mut pre: Vec<Vec<f32>> = input.iter().map(|c| c.to_vec()).collect();
+        let mut sl: Vec<&mut [f32]> = pre.iter_mut().map(|c| c.as_mut_slice()).collect();
+        self.front(&mut sl);
+        let refs: Vec<&[f32]> = pre.iter().map(|c| c.as_slice()).collect();
+        self.inner.split(sample_rate, &refs, outs);
+        for o in outs.iter_mut() {
+            let mut sl: Vec<&mut [f32]> = o.iter_mut().map(|c| c.as_mut_slice()).collect();
+            self.back(&mut sl);
+        }
     }
     fn settings(&self) -> Value {
         let mut v = self.inner.settings();
