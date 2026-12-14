@@ -4,6 +4,7 @@
 //! only hands them on.
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
+//! - M468S Channel Shuffler (Channel-Shuffler.WBSps.ca, wbs-m468s): each output any of the flow's channels
 //! - M423 Long Delay (Long-Delay.WBSps.ca, wbs-m423)
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
@@ -51,6 +52,7 @@ macro_rules! repo_insert {
 }
 
 repo_insert!(M425, wbs_m425::Trim);
+repo_insert!(M468S, wbs_m468s::Shuffler);
 repo_insert!(M423, wbs_m423::LongDelay);
 repo_insert!(M464V, wbs_variable_filter::M464V);
 repo_insert!(M401F, wbs_feedback_suppressor::M401F);
@@ -141,6 +143,17 @@ mod tests {
         let mut b = vec![0.5f32; 64];
         i.dsp.process(48000, &mut [&mut a, &mut b]);
         assert_eq!((a[10], b[10]), (0.5, -0.5));
+    }
+
+    #[test]
+    fn m468s_is_an_insert_that_swaps() {
+        let mut i = Insert::new("M468S").expect("M468S is listed");
+        i.dsp.set(json!({"preset": 1}).as_object().unwrap()).unwrap();
+        assert_eq!(i.dsp.settings()["preset"], json!(1));
+        let mut a = vec![0.5f32; 64];
+        let mut b = vec![-0.25f32; 64];
+        i.dsp.process(48000, &mut [&mut a, &mut b]);
+        assert_eq!((a[63], b[63]), (-0.25, 0.5));
     }
 
     #[test]
