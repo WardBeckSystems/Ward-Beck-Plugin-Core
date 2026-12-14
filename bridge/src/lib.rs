@@ -101,9 +101,20 @@ impl Default for BridgePlugin {
     }
 }
 
-/// "WBS MXL Bridge 3f2a" — the label a SEND flow carries.
+/// The application the plugin runs in, from its program file ("reaper" → "REAPER"), or "WBS MXL BRIDGE" when that
+/// cannot be read. Why: a SEND flow shows up under the application's name as a source (user, 2026-12-14: "THE
+/// APPLICATION NAME SHOULD SHOW UP AS A SOURCE": the Stream Manager finds a flow by its label).
+fn host_app() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().trim().to_uppercase()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "WBS MXL BRIDGE".into())
+}
+
+/// "REAPER 3F2A": the label a SEND flow carries, the host application and the start of the flow's UUID.
 fn send_label(id: &str) -> String {
-    format!("WBS MXL Bridge {}", &id[..id.len().min(4)])
+    format!("{} {}", host_app(), id[..id.len().min(4)].to_uppercase())
 }
 
 impl BridgePlugin {
@@ -121,7 +132,7 @@ impl BridgePlugin {
             let spec = FlowSpec {
                 id: id.clone(),
                 label: send_label(&id),
-                description: "SEND of a WBS MXL Bridge plugin (Ward-Beck Plugin Core)".into(),
+                description: format!("SEND of a WBS MXL Bridge plugin in {} (Ward-Beck Plugin Core)", host_app()),
                 channels,
                 rate: self.rate.round() as u32,
                 ring_len: 0,
