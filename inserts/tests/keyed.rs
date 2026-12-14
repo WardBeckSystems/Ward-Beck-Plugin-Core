@@ -58,3 +58,24 @@ fn a_keyed_m466_compresses_a_steady_tone_only_while_the_key_has_level() {
     assert!(!Insert::new("M466D").unwrap().dsp.keyed(), "the de-esser hears its own sibilance only");
     assert!(Insert::new("M466L").unwrap().dsp.keyed());
 }
+
+/// The M466P was retired into the M466L (2026-12-13): a saved M466P loads as an M466L in TRUE PEAK, with its
+/// settings by the same names, and the chains save it as an M466L.
+#[test]
+fn a_saved_m466p_loads_as_an_m466l_in_true_peak() {
+    use serde_json::json;
+    let mut i = Insert::new("M466P").unwrap();
+    assert_eq!(i.module, "M466L");
+    i.dsp.set(json!({"ceiling_dbtp": -6.0, "lookahead_ms": 2.0, "release_ms": 50.0, "drive_db": 6.0, "link": false}).as_object().unwrap()).unwrap();
+    let s = i.dsp.settings();
+    assert_eq!(s["tp"], true);
+    assert_eq!(s["ceiling_dbtp"], -6.0);
+    assert_eq!(s["link"], false);
+    assert!(!wbs_inserts::MODULES.iter().any(|m| m.id == "M466P"), "no M466P on offer");
+    let mut c = wbs_inserts::Chains::new(&[]);
+    c.load(&json!({"A": [{"module": "M466P", "on": true, "settings": {"ceiling_dbtp": -3.0}}]}));
+    let saved = c.save();
+    assert_eq!(saved["A"][0]["module"], "M466L");
+    assert_eq!(saved["A"][0]["settings"]["tp"], true);
+    assert_eq!(saved["A"][0]["settings"]["ceiling_dbtp"], -3.0);
+}

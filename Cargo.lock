@@ -2864,7 +2864,6 @@ dependencies = [
  "wbs-m807",
  "wbs-multi-tap-echo",
  "wbs-parametric-eq",
- "wbs-peak-limiter",
  "wbs-pitch-shifter",
  "wbs-rms-limiter",
  "wbs-rta",
@@ -2976,13 +2975,6 @@ version = "26.12.13"
 dependencies = [
  "serde_json",
  "wbs-filter-design",
-]
-
-[[package]]
-name = "wbs-peak-limiter"
-version = "26.12.13"
-dependencies = [
- "serde_json",
 ]
 
 [[package]]

@@ -12,11 +12,19 @@
 //!          "each the m466C need a meter as well the meter needs a switch for gain reductions and VU"): out, the
 //!          needle at −GR (0 = none, −10 = 10 dB off); in, the output
 //!
+//! The M466L also has TRUE PEAK (the TP key, `tp`; out by default, so an M466L sounds as it always did): in, its
+//! limiter is the look-ahead limiter on the true peak of the retired M466P (truepeak.rs; user, 2026-12-13: "this
+//! limiter should be retired and consolidated with the M466L"): CEILING −12 … 0 dBTP, LOOK-AHEAD 0.5 … 5 ms (its
+//! latency, to the sample), RELEASE 10 … 1000 ms, DRIVE 0 … +20 dB, LINK. In TRUE PEAK the M466's circuit, SENS and
+//! MAKEUP stand aside: DRIVE is the gain into it and CEILING is the output's level (a MAKEUP after it would break the
+//! ceiling). A saved M466P loads as an M466L in TRUE PEAK with the same settings (lib.rs `Insert::new`).
+//!
 //! All: INS (in / out). Meters as the M466's, and `vu` (the output, −20 … +3 on the VU, 0 VU = −20 dBFS).
 //! M466L and M466C take a KEY, as the M466 (XTM.WBSps.ca#133): their detector hears it. The de-esser listens to its
 //! own sibilance only.
 
 use super::m466::Insert as M466;
+use super::truepeak::TpLimiter;
 use super::{num, Dsp};
 use serde_json::{json, Map, Value};
 
@@ -28,11 +36,17 @@ pub struct M466Part {
     inner: M466,
     makeup_db: f32,
     out_dbfs: f32,
+    /// M466L: TRUE PEAK in (the look-ahead limiter instead of the M466's)
+    tp: bool,
+    tpl: TpLimiter,
 }
+
+/// The M466L's TRUE PEAK controls (the retired M466P's). Why: `set` hands them to the true-peak limiter.
+const TP_KEYS: &[&str] = &["ceiling_dbtp", "lookahead_ms", "release_ms", "drive_db", "link"];
 
 impl M466Part {
     pub fn new(part: Part) -> M466Part {
-        let mut p = M466Part { part, inner: M466::default(), makeup_db: 0.0, out_dbfs: -120.0 };
+        let mut p = M466Part { part, inner: M466::default(), makeup_db: 0.0, out_dbfs: -120.0, tp: false, tpl: TpLimiter::new() };
         // only its own circuit
         let (comp, lim, ds) = match part { Part::L => (false, true, false), Part::D => (true, false, true), Part::C => (true, false, false) };
         let mut f = Map::new();
@@ -55,6 +69,15 @@ impl M466Part {
             Part::C => &["insert", "sens_db", "comp_thld_db", "slope", "comp_rls_s", "comp_att_ms", "knee_db", "meter_vu"],
         }
     }
+    /// Makes an M466L in TRUE PEAK: what a saved M466P loads as. Why: the M466P was retired into the M466L
+    /// (2026-12-13), its settings are the M466L's TRUE PEAK controls by the same names.
+    pub fn true_peak() -> M466Part {
+        let mut p = M466Part::new(Part::L);
+        p.tp = true;
+        p
+    }
+    /// Is the true-peak limiter the one at work? Why: process, settings and meters follow it.
+    fn tp_on(&self) -> bool { self.part == Part::L && self.tp }
     /// SENS and MAKEUP on every one, in the same place (user, 2026-12-09: "the Makeup and sens should be on each module
     /// in the same place")
     fn has_makeup(&self) -> bool { true }
@@ -66,6 +89,13 @@ impl Dsp for M466Part {
     }
     /// The M466's KEY on the limiter and the compressor (XTM#133). Why: the detector hears the KEY when there is one.
     fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+        if self.tp_on() {
+            // TRUE PEAK: the look-ahead limiter alone (its own IN follows INS); the output's peak for the VU
+            self.tpl.process(sample_rate, chans);
+            let pk = chans.iter().flat_map(|c| c.iter()).fold(0f32, |m, s| m.max(s.abs()));
+            self.out_dbfs = if pk > 1e-6 { 20.0 * pk.log10() } else { -120.0 };
+            return;
+        }
         let key = if self.keyed() { key } else { &[] };
         self.inner.process_keyed(sample_rate, chans, key);
         let on = self.inner.settings()["insert"].as_bool().unwrap_or(true);
@@ -87,18 +117,47 @@ impl Dsp for M466Part {
         let mut o = Map::new();
         for k in self.keys() { o.insert((*k).into(), all[*k].clone()); }
         if self.has_makeup() { o.insert("makeup_db".into(), json!(self.makeup_db)); }
+        if self.part == Part::L {
+            o.insert("tp".into(), json!(self.tp));
+            let t = self.tpl.settings();
+            for k in TP_KEYS { o.insert((*k).into(), t[*k].clone()); }
+        }
         Value::Object(o)
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-        let mut pass = Map::new();
+        // every control checked first: nothing changes when one is wrong
+        let (mut pass, mut tpass) = (Map::new(), Map::new());
+        let (mut makeup, mut tp) = (self.makeup_db, self.tp);
         for (k, v) in c {
-            if k == "makeup_db" && self.has_makeup() { self.makeup_db = num(k, v, 0.0, 20.0)?; }
+            if k == "makeup_db" && self.has_makeup() { makeup = num(k, v, 0.0, 20.0)?; }
             else if self.keys().contains(&k.as_str()) { pass.insert(k.clone(), v.clone()); }
+            else if self.part == Part::L && k == "tp" { tp = v.as_bool().ok_or_else(|| "tp must be true or false".to_string())?; }
+            else if self.part == Part::L && TP_KEYS.contains(&k.as_str()) { tpass.insert(k.clone(), v.clone()); }
             else { return Err(format!("{} has no control '{k}'", self.id())); }
         }
-        self.inner.set(&pass)
+        if let Some(v) = pass.get("insert") { tpass.insert("insert".into(), v.clone()); }
+        let mut t = TpLimiter::new();
+        t.set(&self.tpl.settings().as_object().cloned().unwrap_or_default())?;
+        t.set(&tpass)?;
+        self.inner.set(&pass)?;
+        if self.part == Part::L { self.tpl.set(&tpass)?; }
+        (self.makeup_db, self.tp) = (makeup, tp);
+        Ok(())
     }
     fn meters(&self) -> Value {
+        if self.tp_on() {
+            // TRUE PEAK: the lamps from its gain reduction (LIMIT 6 / 12, LIM at 1 dB), the VU on the output,
+            // the output's true peak and the latency (the look-ahead, to the sample)
+            let mut m = self.tpl.meters();
+            let gr = m["gr_db"].as_f64().unwrap_or(0.0);
+            let on = m["lamp"].as_bool().unwrap_or(false);
+            m["led6"] = json!(on && gr >= 6.0);
+            m["led12"] = json!(on && gr >= 12.0);
+            m["lim_led"] = json!(on && gr >= 1.0);
+            m["out_dbfs"] = json!((self.out_dbfs * 10.0).round() / 10.0);
+            m["vu"] = json!((((self.out_dbfs + 20.0).clamp(-20.0, 3.0)) * 10.0).round() / 10.0);
+            return m;
+        }
         let mut m = self.inner.meters();
         m["out_dbfs"] = json!((self.out_dbfs * 10.0).round() / 10.0);
         let out_vu = (self.out_dbfs + 20.0).clamp(-20.0, 3.0);
@@ -157,5 +216,72 @@ mod tests {
             20.0 * (pk(&a) / 10f32.powf(-6.0 / 20.0)).log10()
         };
         assert!(red(6000.0) < red(300.0) - 3.0, "6 kHz {} vs 300 Hz {}", red(6000.0), red(300.0));
+    }
+
+    /// Runs planar `x` through `m` in 256-frame blocks, as a host does.
+    fn run(m: &mut M466Part, x: &mut [Vec<f32>]) {
+        let n = x[0].len();
+        let mut i = 0;
+        while i < n {
+            let end = (i + 256).min(n);
+            let mut chans: Vec<&mut [f32]> = x.iter_mut().map(|c| &mut c[i..end]).collect();
+            m.process(48000, &mut chans);
+            i = end;
+        }
+    }
+
+    /// The M466P's done-when (XTM.WBSps.ca#118), now on the M466L in TRUE PEAK: a programme with inter-sample overs
+    /// never leaves above CEILING + 0.1 dBTP, at every CEILING, LOOK-AHEAD, LINK and DRIVE tried.
+    #[test]
+    fn true_peak_never_exceeds_the_ceiling_by_more_than_a_tenth() {
+        use crate::truepeak::{dbtp, tests::programme};
+        let src = programme();
+        assert!(dbtp(&src[0]) > 2.0);
+        for (ceil, la, link, drive) in [(-1.0, 1.5, true, 0.0), (-1.0, 0.5, true, 6.0), (-6.0, 5.0, false, 0.0), (0.0, 2.0, true, 12.0), (-12.0, 1.0, false, 20.0)] {
+            let mut l = M466Part::new(Part::L);
+            l.set(json!({"tp": true, "ceiling_dbtp": ceil, "lookahead_ms": la, "link": link, "drive_db": drive}).as_object().unwrap()).unwrap();
+            let mut x = src.clone();
+            run(&mut l, &mut x);
+            for (c, ch) in x.iter().enumerate() {
+                let tp = dbtp(ch);
+                assert!(tp <= ceil as f64 + 0.1, "ceiling {ceil} look-ahead {la} link {link} drive {drive}: channel {c} reads {tp:.3} dBTP");
+            }
+        }
+    }
+
+    /// TRUE PEAK's latency is LOOK-AHEAD to the sample: a click under the ceiling leaves exactly that many samples
+    /// later, untouched; the meter reports it. Out (INS), straight through.
+    #[test]
+    fn true_peak_latency_is_the_look_ahead_to_the_sample() {
+        for ms in [0.5f32, 1.5, 2.7, 5.0] {
+            let mut l = M466Part::true_peak();
+            l.set(json!({"lookahead_ms": ms}).as_object().unwrap()).unwrap();
+            let mut x = vec![vec![0f32; 2048]];
+            x[0][100] = 0.25;
+            run(&mut l, &mut x);
+            let want = (ms as f64 * 48.0).round() as usize;
+            let at = x[0].iter().position(|v| *v != 0.0).unwrap();
+            assert_eq!(at, 100 + want, "look-ahead {ms} ms");
+            assert_eq!(x[0][at], 0.25);
+            assert_eq!(l.meters()["latency_samples"], want);
+        }
+        let mut l = M466Part::true_peak();
+        l.set(json!({"insert": false}).as_object().unwrap()).unwrap();
+        let s: Vec<f32> = (0..4800).map(|i| (i as f32 * 0.05).sin()).collect();
+        let mut x = vec![s.clone()];
+        run(&mut l, &mut x);
+        assert_eq!(x[0], s);
+    }
+
+    /// TRUE PEAK is out by default and its controls are refused when wrong, nothing changing; the other parts have none.
+    #[test]
+    fn true_peak_is_out_by_default_and_checked() {
+        let mut l = M466Part::new(Part::L);
+        assert_eq!(l.settings()["tp"], false);
+        assert!(l.set(json!({"tp": true, "ceiling_dbtp": 3.0}).as_object().unwrap()).is_err());
+        assert_eq!(l.settings()["tp"], false);
+        assert_eq!(l.settings()["ceiling_dbtp"], -1.0);
+        assert!(M466Part::new(Part::C).set(json!({"tp": true}).as_object().unwrap()).is_err());
+        assert!(M466Part::new(Part::D).set(json!({"ceiling_dbtp": -1.0}).as_object().unwrap()).is_err());
     }
 }

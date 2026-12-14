@@ -84,7 +84,6 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
     ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repo_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
     ModuleDef { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M417(wbs_ambient_compensator::M417::new())) },
-    ModuleDef { id: "M466P", name: "Peak Limiter Module", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M466P(wbs_peak_limiter::M466P::new())) },
     ModuleDef { id: "M406L", name: "Leveler", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M406L(wbs_leveler::M406L::new())) },
     ModuleDef { id: "M462P", name: "Parametric Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M462P(wbs_parametric_eq::M462P::new())) },
     ModuleDef { id: "M402G", name: "Graphic Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M402G(wbs_graphic_eq::M402G::new())) },
@@ -117,6 +116,11 @@ pub struct Insert {
 
 impl Insert {
     pub fn new(module: &str) -> Option<Insert> {
+        // The M466P Peak Limiter, retired 2026-12-13|59 into the M466L (user: "this limiter should be retired and
+        // consolidated with the M466L"): a saved M466P loads as an M466L in TRUE PEAK, its settings by the same names.
+        if module.eq_ignore_ascii_case("M466P") {
+            return Some(Insert { module: "M466L", on: true, dsp: Box::new(Pre::new(Box::new(m466parts::M466Part::true_peak()))) });
+        }
         let d = MODULES.iter().find(|m| m.id.eq_ignore_ascii_case(module))?;
         Some(Insert { module: d.id, on: true, dsp: Box::new(Pre::new((d.make)())) })
     }
@@ -412,6 +416,8 @@ mod rma404;
 /// SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
 pub mod sonic;
 mod m466parts;
+/// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).
+pub mod truepeak;
 /// The modules whose DSP is in their own repo (M425 Trim.WBSps.ca …).
 mod repo_modules;
 

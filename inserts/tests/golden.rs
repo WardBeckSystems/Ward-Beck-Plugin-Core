@@ -52,7 +52,6 @@ fn worked(id: &str) -> Value {
         "AEC-1" => json!({"suppress_db": 30.0, "tail_ms": 50.0}),
         "M417" => json!({"ratio": 1.0, "response_s": 1.0, "ref_db": -60.0}),
         "M401F" => json!({"fixed": [[1000.0, 12.0], [4000.0, 9.0]]}),
-        "M466P" => json!({"ceiling_dbtp": -6.0, "lookahead_ms": 2.0, "drive_db": 6.0}),
         "M406L" => json!({"target_lufs": -18.0, "rise_s": 1.0, "fall_s": 1.0, "gate_lufs": -70.0}),
         "M425" => json!({"sel": 2, "gain_db": -6.0, "invert": true}),
         "M807" => json!({"time_s": 0.25, "target_db": -24.0, "shape": "s", "go": true}),
