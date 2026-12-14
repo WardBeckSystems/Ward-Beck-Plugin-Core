@@ -25,7 +25,6 @@ wbs-m402b = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Ef
 wbs-m404 = { git = "https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer", default-features = false }
 # The new modules' DSP, each in its own repo <Function>.WBSps.ca/rust (repo_modules.rs)
 wbs-m425 = { git = "https://github.com/WardBeckSystems/Trim.WBSps.ca" }
-wbs-m807 = { git = "https://github.com/WardBeckSystems/Fade-Generator.WBSps.ca" }
 wbs-m423 = { git = "https://github.com/WardBeckSystems/Long-Delay.WBSps.ca" }
 wbs-variable-filter = { git = "https://github.com/WardBeckSystems/Variable-Filter.WBSps.ca" }
 wbs-feedback-suppressor = { git = "https://github.com/WardBeckSystems/Feedback-Suppressor.WBSps.ca" }

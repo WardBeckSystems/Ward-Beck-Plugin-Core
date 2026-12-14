@@ -4,7 +4,6 @@
 //! only hands them on.
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
-//! - M807 Fade Generator (Fade-Generator.WBSps.ca, wbs-m807)
 //! - M423 Long Delay (Long-Delay.WBSps.ca, wbs-m423)
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
@@ -52,7 +51,6 @@ macro_rules! repo_insert {
 }
 
 repo_insert!(M425, wbs_m425::Trim);
-repo_insert!(M807, wbs_m807::Fade);
 repo_insert!(M423, wbs_m423::LongDelay);
 repo_insert!(M464V, wbs_variable_filter::M464V);
 repo_insert!(M401F, wbs_feedback_suppressor::M401F);
@@ -143,17 +141,6 @@ mod tests {
         let mut b = vec![0.5f32; 64];
         i.dsp.process(48000, &mut [&mut a, &mut b]);
         assert_eq!((a[10], b[10]), (0.5, -0.5));
-    }
-
-    #[test]
-    fn m807_go_is_a_setting_and_fades() {
-        let mut i = Insert::new("M807").expect("M807 is listed");
-        i.dsp.set(json!({"time_s": 0.1, "go": true}).as_object().unwrap()).unwrap();
-        assert_eq!(i.dsp.settings()["go"], json!(true));
-        let mut a = vec![1.0f32; 4800];
-        i.dsp.process(48000, &mut [&mut a]);
-        assert_eq!(a[4799], 0.0);
-        assert_eq!(i.dsp.settings()["go"], json!(false));
     }
 
     #[test]

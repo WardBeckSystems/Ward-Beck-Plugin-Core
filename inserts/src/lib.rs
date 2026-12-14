@@ -77,7 +77,6 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::C)) },
     ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
     ModuleDef { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repo_modules::M425(wbs_m425::Trim::new())) },
-    ModuleDef { id: "M807", name: "Fade Generator", year: 1972, category: "FADES", make: || Box::new(repo_modules::M807(wbs_m807::Fade::new())) },
     ModuleDef { id: "M423", name: "Long Delay", year: 2026, category: "DELAY", make: || Box::new(repo_modules::M423(wbs_m423::LongDelay::new())) },
     ModuleDef { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M464V(wbs_variable_filter::M464V::new())) },
     ModuleDef { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::Aec::new()) },
@@ -103,6 +102,11 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "CM-14", name: "Real-time Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM14(wbs_rta::CM14::new())) },
     ModuleDef { id: "CM-15", name: "Transfer Function Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM15(wbs_transfer_function::CM15::new())) },
 ];
+
+/// Modules that were retired with nothing in their place: a saved one loads as nothing (the audio passes) and says so.
+/// Why: the M807 Fade Generator was retired 2026-12-13|59 (user: "this is redundant... we have this in the
+/// autofader"); a chain saved with it must still load, without it.
+pub const RETIRED: &[(&str, &str)] = &[("M807", "redundant with the AUTOFADER (P160)")];
 
 pub fn modules_json() -> Value {
     Value::Array(MODULES.iter().map(|m| json!({"id": m.id, "name": m.name, "year": m.year, "category": m.category})).collect())
@@ -193,7 +197,8 @@ impl Chains {
         Value::Object(self.chains.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.clone(), Value::Array(v.iter().map(|i| i.json(false)).collect()))).collect())
     }
 
-    /// Chains as [`Chains::save`] wrote them; unknown modules and bad settings are skipped.
+    /// Chains as [`Chains::save`] wrote them; unknown modules and bad settings are skipped, a retired one (RETIRED)
+    /// with a line on stderr.
     pub fn load(&mut self, saved: &Value) {
         let Some(m) = saved.as_object() else { return };
         for (slot, list) in m {
@@ -205,7 +210,12 @@ impl Chains {
                 .into_iter()
                 .flatten()
                 .filter_map(|v| {
-                    let mut i = Insert::new(v.get("module")?.as_str()?)?;
+                    let name = v.get("module")?.as_str()?;
+                    if let Some((id, why)) = RETIRED.iter().find(|(id, _)| id.eq_ignore_ascii_case(name)) {
+                        eprintln!("inserts: slot {slot}: the {id} was retired ({why}); it loads as nothing, the audio passes");
+                        return None;
+                    }
+                    let mut i = Insert::new(name)?;
                     i.on = v.get("on").and_then(Value::as_bool).unwrap_or(true);
                     if let Some(Value::Object(s)) = v.get("settings") {
                         let _ = i.dsp.set(s);
@@ -834,6 +844,15 @@ mod tests {
 
     fn p(c: &mut Chains, v: Value) -> Result<Change, String> {
         c.post(v.as_object().unwrap())
+    }
+
+    /// A chain saved with the retired M807 loads without it: the audio passes, the other inserts stay.
+    #[test]
+    fn a_saved_m807_loads_as_nothing() {
+        let mut c = Chains::new(&[]);
+        c.load(&json!({"1": [{"module": "M807", "settings": {"go": true}}, {"module": "M425", "settings": {}}]}));
+        assert_eq!(c.chains["1"].iter().map(|i| i.module).collect::<Vec<_>>(), vec!["M425"]);
+        assert!(Insert::new("M807").is_none());
     }
 
     #[test]
