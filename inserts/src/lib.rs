@@ -95,7 +95,12 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
     ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
     ModuleDef { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
+    ModuleDef { id: "M467E", name: "Expander", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M467E(wbs_expander::M467E::new())) },
+    ModuleDef { id: "M466R", name: "RMS Limiter", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M466R(wbs_rms_limiter::M466R::new())) },
     ModuleDef { id: "M426", name: "Pitch Shifter", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M426(wbs_pitch_shifter::M426::new())) },
+    ModuleDef { id: "M465E", name: "Multi-tap Echo", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M465E(wbs_multi_tap_echo::M465E::new())) },
+    ModuleDef { id: "M427", name: "Flanger", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M427(wbs_flanger::M427::new())) },
+    ModuleDef { id: "M428", name: "Frequency Shifter", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M428(wbs_frequency_shifter::M428::new())) },
     ModuleDef { id: "CM-14", name: "Real-time Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM14(wbs_rta::CM14::new())) },
     ModuleDef { id: "CM-15", name: "Transfer Function Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM15(wbs_transfer_function::CM15::new())) },
 ];

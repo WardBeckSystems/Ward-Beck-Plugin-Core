@@ -17,6 +17,11 @@
 //! - M404F FIR Filter (FIR-Filter.WBSps.ca, wbs-fir-filter)
 //! - M418 Crossover (Crossover.WBSps.ca, wbs-crossover)
 //! - M426 Pitch Shifter (Pitch-Shifter.WBSps.ca, wbs-pitch-shifter): phase vocoder or two read heads
+//! - M467E Expander (Expander.WBSps.ca, wbs-expander): downward expander, RATIO 1:1.5 … 1:4
+//! - M466R RMS Limiter (RMS-Limiter.WBSps.ca, wbs-rms-limiter): slow RMS (thermal) limiter for loudspeakers
+//! - M465E Multi-tap Echo (Multi-Tap-Echo.WBSps.ca, wbs-multi-tap-echo): four taps, damped feedback, tempo
+//! - M427 Flanger (Flanger.WBSps.ca, wbs-flanger): swept fractional delay
+//! - M428 Frequency Shifter (Frequency-Shifter.WBSps.ca, wbs-frequency-shifter): single sideband
 //! - CM-14 Real-time Analyser (RTA.WBSps.ca, wbs-rta): third-octave / octave bands; the audio passes
 //! - CM-15 Transfer Function Analyser (Transfer-Function.WBSps.ca, wbs-transfer-function), keyed: its KEY the REFERENCE
 //!
@@ -117,6 +122,11 @@ repo_insert!(M402G, wbs_graphic_eq::M402G);
 repo_insert!(M404F, wbs_fir_filter::M404F);
 repo_insert_split!(M418, wbs_crossover::M418);
 repo_insert!(M426, wbs_pitch_shifter::M426);
+repo_insert!(M467E, wbs_expander::M467E);
+repo_insert!(M466R, wbs_rms_limiter::M466R);
+repo_insert!(M465E, wbs_multi_tap_echo::M465E);
+repo_insert!(M427, wbs_flanger::M427);
+repo_insert!(M428, wbs_frequency_shifter::M428);
 repo_insert!(CM14, wbs_rta::CM14);
 repo_insert_keyed!(CM15, wbs_transfer_function::CM15);
 

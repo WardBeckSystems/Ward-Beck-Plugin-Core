@@ -37,5 +37,10 @@ wbs-graphic-eq = { git = "https://github.com/WardBeckSystems/Graphic-EQ.WBSps.ca
 wbs-fir-filter = { git = "https://github.com/WardBeckSystems/FIR-Filter.WBSps.ca" }
 wbs-crossover = { git = "https://github.com/WardBeckSystems/Crossover.WBSps.ca" }
 wbs-pitch-shifter = { git = "https://github.com/WardBeckSystems/Pitch-Shifter.WBSps.ca" }
+wbs-expander = { git = "https://github.com/WardBeckSystems/Expander.WBSps.ca" }
+wbs-rms-limiter = { git = "https://github.com/WardBeckSystems/RMS-Limiter.WBSps.ca" }
+wbs-multi-tap-echo = { git = "https://github.com/WardBeckSystems/Multi-Tap-Echo.WBSps.ca" }
+wbs-flanger = { git = "https://github.com/WardBeckSystems/Flanger.WBSps.ca" }
+wbs-frequency-shifter = { git = "https://github.com/WardBeckSystems/Frequency-Shifter.WBSps.ca" }
 wbs-rta = { git = "https://github.com/WardBeckSystems/RTA.WBSps.ca" }
 wbs-transfer-function = { git = "https://github.com/WardBeckSystems/Transfer-Function.WBSps.ca" }
