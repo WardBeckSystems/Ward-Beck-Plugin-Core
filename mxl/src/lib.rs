@@ -198,14 +198,14 @@ impl Writer {
             "domain_id": PLUGINS_DOMAIN_ID,
             "domain_label": PLUGINS_DOMAIN_LABEL,
         });
-        fs::write(dir.join("flow_def.json"), serde_json::to_vec_pretty(&def).unwrap_or_default())?;
-
         // Nothing here ever shrinks a file in place: a reader (the Tap, another plugin) mapping it would die of SIGBUS.
         let data_path = dir.join("data");
         let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&data_path)?;
         // Another instance holding this flow is a second copy of the same plugin state: it writes its own flow.
         // Checked before anything is written, so it never touches the flow the other one is writing.
         lock.try_lock().map_err(|_| io::Error::new(io::ErrorKind::AddrInUse, "the flow is held by another writer"))?;
+        // After the lock: a copy that wrote it first took the track's name off the flow of the instance that plays.
+        fs::write(dir.join("flow_def.json"), serde_json::to_vec_pretty(&def).unwrap_or_default())?;
         {
             use std::io::{Seek, Write};
             let h = data_header(&spec.id, ch as u32, spec.rate as u64, spec.quantum.max(1) as u32, len as u32);
