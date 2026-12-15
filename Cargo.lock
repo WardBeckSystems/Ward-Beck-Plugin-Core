@@ -2828,6 +2828,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "wbs-generators"
+version = "1.0.0"
+
+[[package]]
 name = "wbs-graphic-eq"
 version = "26.12.13"
 dependencies = [
@@ -2876,6 +2880,17 @@ name = "wbs-leveler"
 version = "26.12.13"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "wbs-ltc-gen"
+version = "26.12.14"
+dependencies = [
+ "libc",
+ "nih_plug",
+ "wbs-generators",
+ "wbs-panel",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2933,6 +2948,16 @@ name = "wbs-m468s"
 version = "26.12.13"
 dependencies = [
  "serde_json",
+]
+
+[[package]]
+name = "wbs-modules"
+version = "26.12.14"
+dependencies = [
+ "nih_plug",
+ "serde_json",
+ "wbs-inserts",
+ "wbs-panel",
 ]
 
 [[package]]

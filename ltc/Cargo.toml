@@ -1,0 +1,26 @@
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# WBS LTC Generator: every LTC generator of the Audio Tap's LTC rack in one VST3 / CLAP plugin (user, 2026-12-14:
+# "all the time code generators in a VST"). The encoder is the Tap's own (Ward-Beck-Generators, wbs_generators::ltc).
+#   cargo xtask bundle wbs-ltc-gen --release
+[package]
+name = "wbs-ltc-gen"
+version = "26.12.14"
+edition = "2021"
+license = "Apache-2.0"
+description = "Ward-Beck LTC Generator: SMPTE ST 12-1 timecode at 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps, from UTC, the computer's clock, a zone, TAI or the DAW's transport"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git" }
+wbs-panel = { path = "../panel" }
+# the Tap's LTC encoder (WBSps.ca/.cargo/config.toml points it at the local clone)
+wbs-generators = { git = "https://github.com/WardBeckSystems/Ward-Beck-Generators" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_System_Time"] }

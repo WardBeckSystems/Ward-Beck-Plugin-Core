@@ -1,0 +1,233 @@
+{
+ "id": "M466R",
+ "model": "M466R",
+ "brand": "WBS",
+ "label": "RMS LIMITER",
+ "units": 1,
+ "source": "XTM.WBSps.ca/RMS-Limiter.WBSps.ca/web/M466R.ts",
+ "panel": {
+  "w": 55.49,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "html",
+    "key": "label",
+    "at": [
+     27.745,
+     186
+    ],
+    "w": 52
+   },
+   {
+    "kind": "html",
+    "key": "thld",
+    "at": [
+     27.745,
+     174
+    ],
+    "w": 52
+   },
+   {
+    "kind": "knob",
+    "key": "thld_db",
+    "cap": "white",
+    "label": "THRESHOLD",
+    "at": [
+     27.745,
+     149
+    ],
+    "d": 18,
+    "barrel": true,
+    "min": -40,
+    "max": 0,
+    "step": 0.5,
+    "unit": "dBFS RMS",
+    "ticks": 9,
+    "scale": [
+     [
+      -40,
+      "-40"
+     ],
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -20,
+      "-20"
+     ],
+     [
+      -10,
+      "-10"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     27.745,
+     129
+    ],
+    "s": "THRESHOLD dB RMS",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "window_s",
+    "cap": "yellow",
+    "label": "WINDOW",
+    "at": [
+     15,
+     110
+    ],
+    "d": 12,
+    "min": 0.1,
+    "max": 10,
+    "log": true,
+    "step": 0.1,
+    "unit": "s",
+    "ticks": 5,
+    "scale": [
+     [
+      0.1,
+      ".1"
+     ],
+     [
+      1,
+      "1"
+     ],
+     [
+      10,
+      "10"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     15,
+     98
+    ],
+    "s": "WINDOW s",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_s",
+    "cap": "yellow",
+    "label": "RELEASE",
+    "at": [
+     40.5,
+     110
+    ],
+    "d": 12,
+    "min": 0.5,
+    "max": 30,
+    "log": true,
+    "step": 0.1,
+    "unit": "s",
+    "ticks": 5,
+    "scale": [
+     [
+      0.5,
+      ".5"
+     ],
+     [
+      3,
+      "3"
+     ],
+     [
+      30,
+      "30"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     40.5,
+     98
+    ],
+    "s": "RLS s",
+    "size": 2
+   },
+   {
+    "kind": "vu",
+    "at": [
+     27.745,
+     64
+    ],
+    "w": 40,
+    "h": 28,
+    "meter": "vu",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "LIM (taking 1 dB or more)",
+    "at": [
+     15,
+     36
+    ],
+    "colour": "red",
+    "meter": "lim"
+   },
+   {
+    "kind": "text",
+    "at": [
+     15,
+     30
+    ],
+    "s": "LIM",
+    "size": 2.2
+   },
+   {
+    "kind": "led",
+    "label": "IN",
+    "at": [
+     40.5,
+     40
+    ],
+    "colour": "red",
+    "meter": "lamp"
+   },
+   {
+    "kind": "wire",
+    "from": [
+     40.5,
+     40
+    ],
+    "to": [
+     40.5,
+     31
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "IN (lit: limiting)",
+    "at": [
+     40.5,
+     31
+    ],
+    "d": 9,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     33,
+     31
+    ],
+    "s": "RMS",
+    "size": 2.5,
+    "down": true
+   }
+  ]
+ }
+}

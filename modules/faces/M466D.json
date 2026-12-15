@@ -1,0 +1,319 @@
+{
+ "id": "M466D",
+ "model": "M466D",
+ "brand": "WBS",
+ "label": "DE-ESSER",
+ "units": 1,
+ "source": "XTM.WBSps.ca/Compressor.WBSps.ca/web/M466parts.ts",
+ "panel": {
+  "w": 55.49,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "vu",
+    "at": [
+     17.2,
+     152
+    ],
+    "w": 22,
+    "h": 80,
+    "meter": "vu"
+   },
+   {
+    "kind": "knob",
+    "key": "sens_db",
+    "label": "SENS",
+    "at": [
+     38.53,
+     181.17
+    ],
+    "d": 11,
+    "cap": "white",
+    "min": -8,
+    "max": 10,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -8,
+      "-8"
+     ],
+     [
+      -4,
+      "-4"
+     ],
+     [
+      0,
+      "0"
+     ],
+     [
+      4,
+      "+4"
+     ],
+     [
+      10,
+      "+10"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     38.53,
+     170.17
+    ],
+    "s": "SENS",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_db",
+    "label": "MAKEUP",
+    "at": [
+     39,
+     140
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     129
+    ],
+    "s": "MAKEUP",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "ds_hz",
+    "label": "DS-NG",
+    "at": [
+     38.77,
+     115.04
+    ],
+    "d": 15,
+    "cap": "red",
+    "min": 1000,
+    "max": 8000,
+    "log": true,
+    "unit": "Hz",
+    "ticks": 13,
+    "scale": [
+     [
+      1000,
+      "1kHz"
+     ],
+     [
+      8000,
+      "8kHz"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     38.77,
+     102.44
+    ],
+    "s": "DS-NG",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "comp_thld_db",
+    "label": "THLD",
+    "at": [
+     16.64,
+     73.35
+    ],
+    "d": 11,
+    "cap": "red",
+    "min": -20,
+    "max": 0,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -20,
+      "-20"
+     ],
+     [
+      -16,
+      "16"
+     ],
+     [
+      -12,
+      "12"
+     ],
+     [
+      -8,
+      "8"
+     ],
+     [
+      -4,
+      "4"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     16.64,
+     62.35
+    ],
+    "s": "THLD",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "slope",
+    "label": "RANGE",
+    "at": [
+     38.77,
+     85.85
+    ],
+    "d": 11,
+    "cap": "red",
+    "min": 1.5,
+    "max": 10,
+    "log": true,
+    "reverse": true,
+    "step": 0.1,
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      5,
+      "5"
+     ],
+     [
+      3,
+      "3"
+     ],
+     [
+      2,
+      "2"
+     ],
+     [
+      1.5,
+      "1.5"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     38.77,
+     74.85
+    ],
+    "s": "RANGE",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "comp_rls_s",
+    "label": "RLS",
+    "at": [
+     39,
+     51.93
+    ],
+    "d": 11,
+    "cap": "red",
+    "min": 0.1,
+    "max": 5,
+    "log": true,
+    "unit": "s",
+    "scale": [
+     [
+      0.1,
+      "0.1"
+     ],
+     [
+      5,
+      "5"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     40.93
+    ],
+    "s": "RLS",
+    "size": 2.3
+   },
+   {
+    "kind": "text",
+    "at": [
+     8,
+     26.69
+    ],
+    "s": "DEESS",
+    "size": 2.3,
+    "down": true
+   },
+   {
+    "kind": "wire",
+    "from": [
+     16.5,
+     26.69
+    ],
+    "to": [
+     39,
+     26.69
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "DEESS (in / out)",
+    "at": [
+     16.5,
+     26.69
+    ],
+    "d": 8.8,
+    "colour": "red"
+   },
+   {
+    "kind": "led",
+    "label": "DEESS",
+    "at": [
+     39,
+     26.69
+    ],
+    "colour": "red",
+    "meter": "comp_led",
+    "when": [
+     "insert"
+    ]
+   }
+  ]
+ }
+}

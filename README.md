@@ -25,6 +25,17 @@ Each plugin is one Rust crate: the module's signal path (`dsp`, also run by the
 the module's face as the XTM draws it. Every panel carries the WBS logo bottom right (a link to
 [ward-beck.ca](https://ward-beck.ca)).
 
+**In this repo** (2026-12-14):
+
+| Bundle | Plugins | Source |
+|---|---|---|
+| `wbs-modules` | WBS M466C Compressor, M466L Limiter, M466D De-esser, M466S Noise Reduction, M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR Filter, M467E Expander, M466R RMS Limiter, M406L Leveler: the XTM racks' DSP (`inserts/`) behind each module's XTM face (`modules/faces/`, from the XTM's `tools/plugin-faces.mjs --core`) | [modules/](modules) |
+| `wbs-ltc-gen` | WBS LTC Generator: every LTC generator of the Audio Tap's LTC rack (TC24 … TC100; UTC, COMPUTER, OFFSET, TAI, or the DAW's TRANSPORT; ST 309 date) | [ltc/](ltc) |
+| `wbs-mxl-bridge` | WBS MXL Bridge: SEND / RETURN through MXL | [bridge/](bridge), [docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) |
+
+Build one: `cargo xtask bundle wbs-modules --release` (or `wbs-ltc-gen`, `wbs-mxl-bridge`); WBSps.ca's
+`tools/build_plugins.py MODULES LTCGEN` builds, deploys and loads them in REAPER.
+
 **Formats.** VST3, CLAP and a standalone application for Windows, macOS (universal) and Linux, in each module
 repo's releases. AAX (Pro Tools) for Windows and macOS: [Ward-Beck AAX releases](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/releases?q=aax).
 TDM / RTAS for legacy Pro Tools 9 and 10 HD systems are not built yet.

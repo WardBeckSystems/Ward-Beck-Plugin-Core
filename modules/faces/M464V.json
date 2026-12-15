@@ -1,0 +1,283 @@
+{
+ "id": "M464V",
+ "model": "M464V",
+ "brand": "WBS",
+ "label": "VARIABLE FILTER",
+ "units": 1,
+ "source": "XTM.WBSps.ca/Variable-Filter.WBSps.ca/web/M464V.ts",
+ "panel": {
+  "w": 55.49,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "html",
+    "key": "hz",
+    "at": [
+     27.745,
+     184
+    ],
+    "w": 52
+   },
+   {
+    "kind": "knob",
+    "key": "type",
+    "label": "TYPE",
+    "values": [
+     "hp",
+     "lp",
+     "bp",
+     "notch",
+     "ap"
+    ],
+    "at": [
+     14,
+     156
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 4,
+    "step": 1,
+    "ticks": 5,
+    "scale": [
+     [
+      0,
+      "HP"
+     ],
+     [
+      1,
+      "LP"
+     ],
+     [
+      2,
+      "BP"
+     ],
+     [
+      3,
+      "N"
+     ],
+     [
+      4,
+      "AP"
+     ]
+    ],
+    "small": true
+   },
+   {
+    "kind": "text",
+    "at": [
+     14,
+     143
+    ],
+    "s": "TYPE"
+   },
+   {
+    "kind": "knob",
+    "key": "family",
+    "label": "ALIGN",
+    "values": [
+     "bw",
+     "bes",
+     "lr"
+    ],
+    "at": [
+     41.5,
+     156
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 2,
+    "step": 1,
+    "ticks": 3,
+    "scale": [
+     [
+      0,
+      "BW"
+     ],
+     [
+      1,
+      "BES"
+     ],
+     [
+      2,
+      "LR"
+     ]
+    ],
+    "small": true
+   },
+   {
+    "kind": "text",
+    "at": [
+     41.5,
+     143
+    ],
+    "s": "ALIGN"
+   },
+   {
+    "kind": "knob",
+    "key": "hz",
+    "label": "FREQ",
+    "at": [
+     27.745,
+     117
+    ],
+    "d": 18,
+    "barrel": true,
+    "min": 10,
+    "max": 22000,
+    "log": true,
+    "unit": "Hz",
+    "ticks": 8,
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ],
+     [
+      10000,
+      "10k"
+     ],
+     [
+      22000,
+      "22k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     27.745,
+     96
+    ],
+    "s": "FREQ Hz"
+   },
+   {
+    "kind": "knob",
+    "key": "slope",
+    "label": "SLOPE",
+    "at": [
+     14,
+     76
+    ],
+    "d": 11,
+    "min": 6,
+    "max": 48,
+    "step": 6,
+    "unit": "dB/oct",
+    "ticks": 8,
+    "flute": true,
+    "scale": [
+     [
+      6,
+      "6"
+     ],
+     [
+      24,
+      "24"
+     ],
+     [
+      48,
+      "48"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     14,
+     63
+    ],
+    "s": "dB/oct"
+   },
+   {
+    "kind": "knob",
+    "key": "width",
+    "label": "WIDTH",
+    "at": [
+     41.5,
+     76
+    ],
+    "d": 11,
+    "min": 0.05,
+    "max": 4,
+    "log": true,
+    "step": 0.01,
+    "unit": "oct",
+    "ticks": 5,
+    "flute": true,
+    "scale": [
+     [
+      0.05,
+      ".05"
+     ],
+     [
+      0.5,
+      ".5"
+     ],
+     [
+      4,
+      "4"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     41.5,
+     63
+    ],
+    "s": "WIDTH oct"
+   },
+   {
+    "kind": "led",
+    "label": "IN",
+    "at": [
+     27.745,
+     46
+    ],
+    "colour": "red",
+    "meter": "lamp"
+   },
+   {
+    "kind": "wire",
+    "from": [
+     27.745,
+     46
+    ],
+    "to": [
+     27.745,
+     34
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "IN (lit: filtering)",
+    "at": [
+     27.745,
+     34
+    ],
+    "d": 9,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     20.25,
+     34
+    ],
+    "s": "FLT",
+    "size": 2.5,
+    "down": true
+   }
+  ]
+ }
+}

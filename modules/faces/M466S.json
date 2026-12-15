@@ -1,0 +1,398 @@
+{
+ "id": "M466S",
+ "model": "M401",
+ "brand": "WBS",
+ "label": "Noise Suppressor",
+ "units": 1,
+ "source": "XTM.WBSps.ca/Filters.WBSps.ca/web/M466S.ts",
+ "panel": {
+  "w": 57,
+  "top": 199,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "led",
+    "label": "REDUCTION over 12 dB",
+    "at": [
+     15.94,
+     192.58
+    ],
+    "colour": "amber",
+    "meter": "led12"
+   },
+   {
+    "kind": "text",
+    "at": [
+     9.2,
+     192.58
+    ],
+    "s": "12"
+   },
+   {
+    "kind": "text",
+    "at": [
+     16,
+     186.9
+    ],
+    "s": "REDUCE",
+    "size": 2.3
+   },
+   {
+    "kind": "led",
+    "label": "REDUCTION over 6 dB",
+    "at": [
+     15.87,
+     181.17
+    ],
+    "colour": "green",
+    "meter": "led6"
+   },
+   {
+    "kind": "text",
+    "at": [
+     9.2,
+     181.17
+    ],
+    "s": "6"
+   },
+   {
+    "kind": "knob",
+    "flute": true,
+    "key": "reduction_db",
+    "label": "REDUCTION",
+    "at": [
+     16.95,
+     165.11
+    ],
+    "d": 11,
+    "cap": "black",
+    "min": 0,
+    "max": 40,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "20"
+     ],
+     [
+      30,
+      "30"
+     ],
+     [
+      40,
+      "40"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     17,
+     154.4
+    ],
+    "s": "REDUCTION",
+    "size": 2.3
+   },
+   {
+    "kind": "led",
+    "label": "NR (reducing over 3 dB)",
+    "at": [
+     15.94,
+     146.24
+    ],
+    "colour": "red",
+    "meter": "nr_led",
+    "when": [
+     "nr"
+    ]
+   },
+   {
+    "kind": "wire",
+    "from": [
+     15.94,
+     146.24
+    ],
+    "to": [
+     15.94,
+     133
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "nr",
+    "label": "NR (noise reduction in / out)",
+    "at": [
+     15.94,
+     133
+    ],
+    "d": 9.2,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     8,
+     133
+    ],
+    "s": "NR",
+    "size": 2.3,
+    "down": true
+   },
+   {
+    "kind": "knob",
+    "flute": true,
+    "key": "rls_ms",
+    "label": "RLS",
+    "at": [
+     39.08,
+     144.69
+    ],
+    "d": 11,
+    "cap": "black",
+    "min": 10,
+    "max": 1000,
+    "log": true,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10ms"
+     ],
+     [
+      1000,
+      "1s"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     134.4
+    ],
+    "s": "RLS"
+   },
+   {
+    "kind": "knob",
+    "flute": true,
+    "key": "thld_db",
+    "label": "THLD",
+    "at": [
+     38.53,
+     181.17
+    ],
+    "d": 11,
+    "cap": "black",
+    "min": -10,
+    "max": 20,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -10,
+      "-10"
+     ],
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "+10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     170.8
+    ],
+    "s": "THLD"
+   },
+   {
+    "kind": "led",
+    "label": "LEARNING",
+    "at": [
+     9.2,
+     122.8
+    ],
+    "colour": "amber",
+    "meter": "learning",
+    "size": 3.4
+   },
+   {
+    "kind": "push",
+    "key": "learn",
+    "label": "LEARN (in: learn the noise, play only the noise; out: use it)",
+    "at": [
+     15.79,
+     115.58
+    ],
+    "d": 9.2,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     8,
+     115.58
+    ],
+    "s": "LEARN",
+    "size": 2.3,
+    "down": true
+   },
+   {
+    "kind": "push",
+    "key": "adapt",
+    "label": "ADAPT (follow the noise all the time)",
+    "at": [
+     15.87,
+     99.51
+    ],
+    "d": 9.2,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     15.9,
+     92.3
+    ],
+    "s": "ADAPT",
+    "size": 2.2
+   },
+   {
+    "kind": "knob",
+    "flute": true,
+    "key": "smooth",
+    "label": "SMOOTH",
+    "at": [
+     38.77,
+     115.04
+    ],
+    "d": 15,
+    "min": 0,
+    "max": 100,
+    "step": 1,
+    "unit": "%",
+    "ticks": 11,
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      100,
+      "100"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     102.4
+    ],
+    "s": "SMOOTH"
+   },
+   {
+    "kind": "vu",
+    "at": [
+     28.5,
+     68
+    ],
+    "w": 50,
+    "h": 35,
+    "meter": "vu",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "HUM",
+    "at": [
+     16.18,
+     40.82
+    ],
+    "colour": "red",
+    "when": [
+     "hum"
+    ]
+   },
+   {
+    "kind": "wire",
+    "from": [
+     16.18,
+     50.5
+    ],
+    "to": [
+     16.18,
+     45
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "hum",
+    "label": "HUM (notch the mains and four harmonics)",
+    "at": [
+     16.18,
+     29
+    ],
+    "d": 9.2,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     8,
+     29
+    ],
+    "s": "HUM",
+    "size": 2.3,
+    "down": true
+   },
+   {
+    "kind": "push",
+    "key": "hum60",
+    "label": "60 Hz mains (out: 50 Hz)",
+    "at": [
+     39,
+     35.93
+    ],
+    "d": 9.2,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     32.6,
+     28.6
+    ],
+    "s": "50",
+    "size": 2.2
+   },
+   {
+    "kind": "text",
+    "at": [
+     45.4,
+     28.6
+    ],
+    "s": "60",
+    "size": 2.2
+   }
+  ]
+ }
+}

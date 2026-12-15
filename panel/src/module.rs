@@ -50,9 +50,22 @@ pub struct FaceDef {
     /// what the module does, printed at its foot
     pub label: String,
     pub panel: PanelDef,
+    /// modules wide (the M462P is 2, the M402G 3): the module and its panel grow sideways by MOD_W each
+    #[serde(default = "one")]
+    pub units: f32,
 }
 fn wbs() -> String {
     "WBS".into()
+}
+fn one() -> f32 {
+    1.0
+}
+
+impl FaceDef {
+    /// The module's width in the XTM's units.
+    pub fn width(&self) -> f32 {
+        MOD_W * self.units.max(1.0)
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -513,14 +526,17 @@ struct Mm {
     span: f32,
     /// module units per mm
     u: f32,
+    /// the panel's width in module units (PANEL.2, and MOD_W more for each module unit past the first)
+    pw: f32,
 }
 impl Mm {
-    fn new(g: Geo, p: &PanelDef) -> Self {
+    fn new(g: Geo, p: &PanelDef, units: f32) -> Self {
         let span = p.top - p.bottom;
-        Mm { g, w: p.w, top: p.top, span, u: (PANEL.2 / p.w).min(PANEL.3 / span) }
+        let pw = PANEL.2 + MOD_W * (units.max(1.0) - 1.0);
+        Mm { g, w: p.w, top: p.top, span, u: (pw / p.w).min(PANEL.3 / span), pw }
     }
     fn at(&self, a: At) -> Pos2 {
-        self.g.at(PANEL.0 + a[0] / self.w * PANEL.2, PANEL.1 + (self.top - a[1]) / self.span * PANEL.3)
+        self.g.at(PANEL.0 + a[0] / self.w * self.pw, PANEL.1 + (self.top - a[1]) / self.span * PANEL.3)
     }
     /// mm → screen pixels
     fn s(&self, mm: f32) -> f32 {
@@ -540,7 +556,12 @@ impl Rack {
 
     /// The editor's window for this rack at `scale` screen pixels per module unit.
     pub fn size(&self, scale: f32) -> (u32, u32) {
-        ((MOD_W * self.faces.len() as f32 * scale).round() as u32, ((MOD_H + RAIL) * scale).round() as u32)
+        ((self.width() * scale).round() as u32, ((MOD_H + RAIL) * scale).round() as u32)
+    }
+
+    /// The modules' widths together, in the XTM's units.
+    pub fn width(&self) -> f32 {
+        self.faces.iter().map(|f| f.width()).sum()
     }
 
     /// Draws the rack in `ui`'s whole room and handles its knobs and keys.
@@ -553,13 +574,15 @@ impl Rack {
             ctx.request_repaint();
             return;
         }
-        let n = self.faces.len() as f32;
+        let n = self.width() / MOD_W;
         let k = (room.width() / (MOD_W * n)).min(room.height() / (MOD_H + RAIL));
         let size = Vec2::new(MOD_W * n * k, (MOD_H + RAIL) * k);
         let o = Pos2::new(room.center().x - size.x / 2.0, room.center().y - size.y / 2.0);
+        let mut x = 0.0;
         for (i, f) in self.faces.iter().enumerate() {
-            let g = Geo { o: o + Vec2::new(MOD_W * k * i as f32, 0.0), k };
+            let g = Geo { o: o + Vec2::new(x * k, 0.0), k };
             self.module(ui, setter, wiring, f, g, i);
+            x += f.width();
         }
         self.rail(ui.painter(), Geo { o, k }, n);
         if map::on() {
@@ -591,7 +614,8 @@ impl Rack {
 
     fn module(&self, ui: &mut Ui, setter: &ParamSetter, wiring: &dyn Wiring, f: &FaceDef, g: Geo, idx: usize) {
         let p = ui.painter().clone();
-        let r = Rect::from_min_size(g.o, Vec2::new(g.s(MOD_W), g.s(MOD_H)));
+        let mw = f.width();
+        let r = Rect::from_min_size(g.o, Vec2::new(g.s(mw), g.s(MOD_H)));
         // the Ward-Beck.ca rack grey, a silver trim down each edge
         linear_rect(&p, r, &[(0.0, hex(0x2b3035)), (0.06, hex(0x212529)), (0.94, hex(0x1b1e21)), (1.0, hex(0x141618))], true);
         let trim = [(0.0, Color32::WHITE), (0.45, hex(0xd2d6da)), (0.55, hex(0x9ca2a8)), (1.0, hex(0xe4e7ea))];
@@ -601,21 +625,21 @@ impl Rack {
         // the top row: brand, screw, model number
         let fs = g.s(9.92);
         text_at(&p, g.at(9.0, 14.0), &f.brand, fs, g.s(0.755), hex(INK), Align2::LEFT_CENTER);
-        robertson(&p, g.at(MOD_W / 2.0, 14.0), g.s(16.0));
-        text_at(&p, g.at(MOD_W - 9.0, 14.0), &f.model, fs, g.s(0.397), hex(INK), Align2::RIGHT_CENTER);
+        robertson(&p, g.at(mw / 2.0, 14.0), g.s(16.0));
+        text_at(&p, g.at(mw - 9.0, 14.0), &f.model, fs, g.s(0.397), hex(INK), Align2::RIGHT_CENTER);
         // the foot: what it does, one line on the right half, or split either side of the screw
-        robertson(&p, g.at(MOD_W / 2.0, 560.2), g.s(12.0));
+        robertson(&p, g.at(mw / 2.0, 560.2), g.s(12.0));
         let does = f.label.to_uppercase();
         let sp = g.s(0.397);
-        if text_width(p.ctx(), &does, fs, sp) <= g.s(MOD_W / 2.0 - 13.0) {
-            text_at(&p, g.at(MOD_W * 0.75 + 2.5, 560.2), &does, fs, sp, hex(INK), Align2::CENTER_CENTER);
+        if text_width(p.ctx(), &does, fs, sp) <= g.s(mw / 2.0 - 13.0) {
+            text_at(&p, g.at(mw * 0.75 + 2.5, 560.2), &does, fs, sp, hex(INK), Align2::CENTER_CENTER);
         } else {
             let (l, rr) = split_title(&does);
-            text_at(&p, g.at(MOD_W * 0.25, 560.2), &l, fs, sp, hex(INK), Align2::CENTER_CENTER);
-            text_at(&p, g.at(MOD_W * 0.75, 560.2), &rr, fs, sp, hex(INK), Align2::CENTER_CENTER);
+            text_at(&p, g.at(mw * 0.25, 560.2), &l, fs, sp, hex(INK), Align2::CENTER_CENTER);
+            text_at(&p, g.at(mw * 0.75, 560.2), &rr, fs, sp, hex(INK), Align2::CENTER_CENTER);
         }
         // the panel: wires first, then every part in order
-        let mm = Mm::new(g, &f.panel);
+        let mm = Mm::new(g, &f.panel, f.units);
         for it in &f.panel.items {
             if let Item::Wire { from, to } = it {
                 wire(&p, &mm, *from, *to);
@@ -1031,8 +1055,8 @@ struct Vane {
 fn vu(ui: &Ui, wiring: &dyn Wiring, mm: &Mm, v: &Vu, id: Id) {
     let g = &mm.g;
     // sized from the panel's width only, the same VU on every module (vuSize)
-    let w = g.s(v.w / mm.w * PANEL.2);
-    let h = g.s(v.h / mm.w * PANEL.2);
+    let w = g.s(v.w / mm.w * mm.pw);
+    let h = g.s(v.h / mm.w * mm.pw);
     let c = mm.at(v.at);
     let bx = Rect::from_center_size(c, Vec2::new(w, h));
     let (sx, sy) = (w / 144.0, h / 420.0);

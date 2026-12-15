@@ -1,0 +1,325 @@
+{
+ "id": "M467E",
+ "model": "M467E",
+ "brand": "WBS",
+ "label": "EXPANDER",
+ "units": 1,
+ "source": "XTM.WBSps.ca/Expander.WBSps.ca/web/M467E.ts",
+ "panel": {
+  "w": 55.49,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "html",
+    "key": "label",
+    "at": [
+     27.745,
+     186
+    ],
+    "w": 52
+   },
+   {
+    "kind": "html",
+    "key": "thld",
+    "at": [
+     27.745,
+     174
+    ],
+    "w": 52
+   },
+   {
+    "kind": "knob",
+    "key": "thld_db",
+    "cap": "white",
+    "label": "THRESHOLD",
+    "at": [
+     27.745,
+     150
+    ],
+    "d": 18,
+    "barrel": true,
+    "min": -80,
+    "max": 0,
+    "step": 0.5,
+    "unit": "dBFS",
+    "ticks": 9,
+    "scale": [
+     [
+      -80,
+      "-80"
+     ],
+     [
+      -60,
+      "-60"
+     ],
+     [
+      -40,
+      "-40"
+     ],
+     [
+      -20,
+      "-20"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     27.745,
+     130
+    ],
+    "s": "THRESHOLD dBFS",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "ratio",
+    "label": "RATIO",
+    "at": [
+     15,
+     114
+    ],
+    "d": 12,
+    "min": 1.5,
+    "max": 4,
+    "step": 0.1,
+    "unit": ":1",
+    "ticks": 6,
+    "scale": [
+     [
+      1.5,
+      "1.5"
+     ],
+     [
+      2,
+      "2"
+     ],
+     [
+      3,
+      "3"
+     ],
+     [
+      4,
+      "4"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     15,
+     102
+    ],
+    "s": "RATIO 1:",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "range_db",
+    "label": "RANGE",
+    "at": [
+     40.5,
+     114
+    ],
+    "d": 12,
+    "min": 0,
+    "max": 80,
+    "step": 1,
+    "unit": "dB",
+    "ticks": 5,
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      40,
+      "40"
+     ],
+     [
+      80,
+      "80"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     40.5,
+     102
+    ],
+    "s": "RANGE dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "attack_ms",
+    "cap": "yellow",
+    "label": "ATTACK",
+    "at": [
+     15,
+     88
+    ],
+    "d": 10,
+    "min": 0.1,
+    "max": 50,
+    "log": true,
+    "step": 0.1,
+    "unit": "ms",
+    "ticks": 5,
+    "scale": [
+     [
+      0.1,
+      ".1"
+     ],
+     [
+      50,
+      "50"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     15,
+     78
+    ],
+    "s": "ATT ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_ms",
+    "cap": "yellow",
+    "label": "RELEASE",
+    "at": [
+     40.5,
+     88
+    ],
+    "d": 10,
+    "min": 10,
+    "max": 2000,
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "ticks": 5,
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      2000,
+      "2k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     40.5,
+     78
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "vu",
+    "at": [
+     27.745,
+     55
+    ],
+    "w": 34,
+    "h": 24,
+    "meter": "vu",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "OPEN (taking under 1 dB)",
+    "at": [
+     15,
+     33
+    ],
+    "colour": "green",
+    "meter": "open"
+   },
+   {
+    "kind": "text",
+    "at": [
+     15,
+     27
+    ],
+    "s": "OPEN",
+    "size": 2.2
+   },
+   {
+    "kind": "push",
+    "key": "link",
+    "label": "LINK (lit: the channels together)",
+    "at": [
+     27.745,
+     31
+    ],
+    "d": 7,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     27.745,
+     25
+    ],
+    "s": "LINK",
+    "size": 2
+   },
+   {
+    "kind": "led",
+    "label": "IN",
+    "at": [
+     40.5,
+     40
+    ],
+    "colour": "red",
+    "meter": "lamp"
+   },
+   {
+    "kind": "wire",
+    "from": [
+     40.5,
+     40
+    ],
+    "to": [
+     40.5,
+     31
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "IN (lit: expanding)",
+    "at": [
+     40.5,
+     31
+    ],
+    "d": 9,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     48,
+     31
+    ],
+    "s": "EXP",
+    "size": 2.5,
+    "down": true
+   }
+  ]
+ }
+}

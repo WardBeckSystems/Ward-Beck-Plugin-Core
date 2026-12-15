@@ -1,0 +1,496 @@
+{
+ "id": "M466L",
+ "model": "M466L",
+ "brand": "WBS",
+ "label": "LIMITER",
+ "units": 1,
+ "source": "XTM.WBSps.ca/Compressor.WBSps.ca/web/M466parts.ts",
+ "panel": {
+  "w": 55.49,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "vu",
+    "at": [
+     17.2,
+     152
+    ],
+    "w": 22,
+    "h": 80,
+    "meter": "vu"
+   },
+   {
+    "kind": "knob",
+    "key": "sens_db",
+    "label": "SENS",
+    "at": [
+     38.53,
+     181.17
+    ],
+    "d": 11,
+    "cap": "white",
+    "min": -8,
+    "max": 10,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -8,
+      "-8"
+     ],
+     [
+      -4,
+      "-4"
+     ],
+     [
+      0,
+      "0"
+     ],
+     [
+      4,
+      "+4"
+     ],
+     [
+      10,
+      "+10"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     38.53,
+     170.17
+    ],
+    "s": "SENS",
+    "size": 2.3
+   },
+   {
+    "kind": "led",
+    "label": "LIMIT 12 dB",
+    "at": [
+     35,
+     164
+    ],
+    "colour": "amber",
+    "meter": "led12"
+   },
+   {
+    "kind": "text",
+    "at": [
+     43,
+     164
+    ],
+    "s": "12"
+   },
+   {
+    "kind": "led",
+    "label": "LIMIT 6 dB",
+    "at": [
+     35,
+     158
+    ],
+    "colour": "green",
+    "meter": "led6"
+   },
+   {
+    "kind": "text",
+    "at": [
+     43,
+     158
+    ],
+    "s": "6"
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     152.5
+    ],
+    "s": "LIMIT",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_db",
+    "label": "MAKEUP",
+    "at": [
+     39,
+     140
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     129
+    ],
+    "s": "MAKEUP",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "lim_thld_db",
+    "label": "LIMIT THLD",
+    "at": [
+     16.64,
+     73.35
+    ],
+    "d": 11,
+    "cap": "yellow",
+    "min": 0,
+    "max": 20,
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      4,
+      "4"
+     ],
+     [
+      8,
+      "8"
+     ],
+     [
+      12,
+      "12"
+     ],
+     [
+      16,
+      "16"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     16.64,
+     62.35
+    ],
+    "s": "LIMIT THLD",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "lim_rls_s",
+    "label": "RLS",
+    "at": [
+     39,
+     51.93
+    ],
+    "d": 11,
+    "cap": "yellow",
+    "min": 0.1,
+    "max": 5,
+    "log": true,
+    "unit": "s",
+    "scale": [
+     [
+      0.1,
+      "0.1"
+     ],
+     [
+      5,
+      "5"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     40.93
+    ],
+    "s": "RLS",
+    "size": 2.3
+   },
+   {
+    "kind": "push",
+    "key": "tp",
+    "label": "TRUE PEAK (lit: the look-ahead limiter on the true peak)",
+    "at": [
+     34,
+     117
+    ],
+    "d": 7,
+    "colour": "white"
+   },
+   {
+    "kind": "wire",
+    "from": [
+     34,
+     117
+    ],
+    "to": [
+     44,
+     117
+    ]
+   },
+   {
+    "kind": "led",
+    "label": "TRUE PEAK",
+    "at": [
+     44,
+     117
+    ],
+    "colour": "green",
+    "when": [
+     "tp",
+     "insert"
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     111
+    ],
+    "s": "TRUE PEAK",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "ceiling_dbtp",
+    "label": "CEILING",
+    "at": [
+     39,
+     97
+    ],
+    "d": 11,
+    "cap": "yellow",
+    "min": -12,
+    "max": 0,
+    "step": 0.1,
+    "unit": "dBTP",
+    "scale": [
+     [
+      -12,
+      "-12"
+     ],
+     [
+      -6,
+      "-6"
+     ],
+     [
+      -1,
+      "-1"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     86
+    ],
+    "s": "CEILING",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "lookahead_ms",
+    "label": "LOOK-AHEAD",
+    "at": [
+     16.5,
+     102
+    ],
+    "d": 9,
+    "cap": "white",
+    "min": 0.5,
+    "max": 5,
+    "step": 0.1,
+    "unit": "ms",
+    "log": false,
+    "small": true,
+    "scale": [
+     [
+      0.5,
+      ".5"
+     ],
+     [
+      5,
+      "5"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     16.5,
+     93
+    ],
+    "s": "AHEAD ms",
+    "size": 2.3
+   },
+   {
+    "kind": "push",
+    "key": "link",
+    "label": "LINK (lit: the channels limited together)",
+    "at": [
+     12.5,
+     87
+    ],
+    "d": 6,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     21.5,
+     87
+    ],
+    "s": "LINK",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "drive_db",
+    "label": "DRIVE",
+    "at": [
+     39,
+     74
+    ],
+    "d": 9,
+    "cap": "white",
+    "min": 0,
+    "max": 20,
+    "step": 0.5,
+    "unit": "dB",
+    "log": false,
+    "small": true,
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      20,
+      "20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     39,
+     65
+    ],
+    "s": "DRIVE dB",
+    "size": 2.3
+   },
+   {
+    "kind": "knob",
+    "key": "release_ms",
+    "label": "RELEASE",
+    "at": [
+     16.5,
+     47
+    ],
+    "d": 9,
+    "cap": "white",
+    "min": 10,
+    "max": 1000,
+    "step": 1,
+    "unit": "ms",
+    "log": true,
+    "small": true,
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     16.5,
+     38
+    ],
+    "s": "RLS ms",
+    "size": 2.3
+   },
+   {
+    "kind": "text",
+    "at": [
+     8,
+     26.69
+    ],
+    "s": "LIM",
+    "size": 2.3,
+    "down": true
+   },
+   {
+    "kind": "wire",
+    "from": [
+     16.5,
+     26.69
+    ],
+    "to": [
+     39,
+     26.69
+    ]
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "LIM (in / out)",
+    "at": [
+     16.5,
+     26.69
+    ],
+    "d": 8.8,
+    "colour": "red"
+   },
+   {
+    "kind": "led",
+    "label": "LIM",
+    "at": [
+     39,
+     26.69
+    ],
+    "colour": "red",
+    "meter": "lim_led",
+    "when": [
+     "insert"
+    ]
+   }
+  ]
+ }
+}
