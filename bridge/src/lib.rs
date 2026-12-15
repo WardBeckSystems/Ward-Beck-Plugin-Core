@@ -16,7 +16,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
-use wbs_mxl::{FlowInfo, FlowSpec, ReadState, Reader, Writer};
+use std::path::{Path, PathBuf};
+use wbs_mxl::{FlowInfo, FlowSpec, ReadState, Reader, Track, Writer};
 
 /// Lamp states handed to the panel.
 pub const LAMP_OFF: u8 = 0;
@@ -73,6 +74,10 @@ pub struct Shared {
     pub return_lamp: AtomicU8,
     /// The SEND flow's label, for the panel.
     pub send_label: Mutex<String>,
+    /// The SEND flow's folder (while it is open), where the DAW's script puts `track.json`.
+    pub send_dir: Mutex<Option<PathBuf>>,
+    /// The track last written into the SEND flow's `flow_def.json` (None: none known).
+    pub track: Mutex<Option<Track>>,
     pub stop: AtomicBool,
     pub host_rate: AtomicU32,
 }
@@ -117,6 +122,31 @@ fn send_label(id: &str) -> String {
     format!("{} {}", host_app(), id[..id.len().min(4)].to_uppercase())
 }
 
+/// What the SEND flow says it is: "SEND of a WBS MXL Bridge plugin in REAPER", with the track when one is known.
+fn send_description(track: Option<&Track>) -> String {
+    match track {
+        Some(t) if !t.project.is_empty() => format!("Track {} \"{}\" of {} in {}: SEND of a WBS MXL Bridge plugin (Ward-Beck Plugin Core)", t.number, t.name, t.project, host_app()),
+        Some(t) => format!("Track {} \"{}\" in {}: SEND of a WBS MXL Bridge plugin (Ward-Beck Plugin Core)", t.number, t.name, host_app()),
+        None => format!("SEND of a WBS MXL Bridge plugin in {} (Ward-Beck Plugin Core)", host_app()),
+    }
+}
+
+/// Names the SEND flow in `dir` after its track ("REAPER 3 KICK"), from the `track.json` the DAW's script writes
+/// there, when the track changed (or `force`). Why: the track moves with the flow, so the MXL knows what it is
+/// (user, 2026-12-14); a track renamed or moved in the DAW renames the flow within a second or two.
+fn name_from_track(shared: &Shared, id: &str, dir: &Path, force: bool) {
+    let track = Track::read(dir);
+    let mut last = shared.track.lock().unwrap();
+    if !force && *last == track {
+        return;
+    }
+    let label = track.as_ref().map(|t| t.label(&host_app())).unwrap_or_else(|| send_label(id));
+    if wbs_mxl::relabel(dir, &label, &send_description(track.as_ref()), track.as_ref()).is_ok() {
+        *shared.send_label.lock().unwrap() = label;
+        *last = track;
+    }
+}
+
 impl BridgePlugin {
     /// Makes this instance's SEND flow (off the audio thread). A UUID another instance already holds (a duplicated
     /// track carries the same state) gets a new one.
@@ -132,7 +162,7 @@ impl BridgePlugin {
             let spec = FlowSpec {
                 id: id.clone(),
                 label: send_label(&id),
-                description: format!("SEND of a WBS MXL Bridge plugin in {} (Ward-Beck Plugin Core)", host_app()),
+                description: send_description(None),
                 channels,
                 rate: self.rate.round() as u32,
                 ring_len: 0,
@@ -141,6 +171,9 @@ impl BridgePlugin {
             match Writer::create(&base, &spec) {
                 Ok(w) => {
                     *self.shared.send_label.lock().unwrap() = spec.label;
+                    *self.shared.send_dir.lock().unwrap() = Some(w.dir().to_path_buf());
+                    // a flow made again (new rate, new block size) keeps its track's name
+                    name_from_track(&self.shared, &id, w.dir(), true);
                     self.writer = Some(w);
                     return;
                 }
@@ -167,6 +200,12 @@ impl BridgePlugin {
                 let base = wbs_mxl::shm_base();
                 let mut tick = 0u32;
                 while !shared.stop.load(Ordering::Relaxed) {
+                    if tick % 2 == 0 {
+                        let dir = shared.send_dir.lock().unwrap().clone();
+                        if let Some(dir) = dir {
+                            name_from_track(&shared, &params.send_flow.read().unwrap(), &dir, false);
+                        }
+                    }
                     if tick % 4 == 0 {
                         let mine = params.send_flow.read().unwrap().clone();
                         let flows: Vec<FlowInfo> = wbs_mxl::list_flows(&base).into_iter().filter(|f| f.id != mine).collect();

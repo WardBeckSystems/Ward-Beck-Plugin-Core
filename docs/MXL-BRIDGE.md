@@ -23,7 +23,12 @@ in the audio path.
    `/api` scan, XTM's Data tab, Discovery and the Receivers' MoIP picker without changes to either.
 5. **A flow's identity.** Each plugin instance gets a UUID once and keeps it in the plugin state (`#[persist]`),
    so a reopened session writes to the same flow and every route to it in the Tap / XTM still holds. The label
-   is the host application and the start of the UUID, e.g. "REAPER 3F2A", so the Stream Manager finds a DAW's flows by its name (the host does not give the track name to nih-plug).
+   is the host application and the start of the UUID, e.g. "REAPER 3F2A", so the Stream Manager finds a DAW's flows by its name.
+   The host does not give the track to nih-plug, so in REAPER a script (`bridge/reaper/wbs_mxl_bridge_tracks.lua`,
+   started from `Scripts/__startup.lua`) reads each bridge's SEND UUID from its state once a second and writes
+   `<flow>/track.json` (`number`, `name`, `project`, `app`). The bridge then renames its flow after the track
+   ("REAPER 3 KICK") and adds `track` and the tags `urn:x-wbs:track-number` / `urn:x-wbs:track-name` to its
+   `flow_def.json`; a renamed or moved track renames the flow within two seconds.
 6. **A shared crate, not code in each plugin.** `wbs-mxl` (this repo, `mxl/`): `Writer` and `Reader`, no
    nih-plug, no Tap code, only `memmap2` and `libc`/`windows` file locking. Every module plugin, the bridge, and
    later the Pro Tools builds use the same crate; the format is written in one place.

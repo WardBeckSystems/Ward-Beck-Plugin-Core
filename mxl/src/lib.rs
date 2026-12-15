@@ -314,6 +314,72 @@ impl Drop for Writer {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The track a flow comes from
+
+/// The file a DAW script writes into a plugin's flow folder: the track the plugin is on.
+pub const TRACK_FILE: &str = "track.json";
+
+/// The DAW track a plugin sits on, as the host's script writes it (`<flow>/track.json`): `{"number", "name",
+/// "project", "app"}`. Why: nih-plug is not told the track, so REAPER's script (bridge/reaper/) tells the flow
+/// (user, 2026-12-14: "the track number and track name to move with the MXL bridge so the MXL knows what the track is").
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Track {
+    pub number: u32,
+    pub name: String,
+    pub project: String,
+    pub app: String,
+}
+
+impl Track {
+    /// Reads `<dir>/track.json`; None when there is none (no script, or not yet) or it is not one.
+    pub fn read(dir: &Path) -> Option<Track> {
+        let v = read_json(&dir.join(TRACK_FILE))?;
+        let s = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+        let number = v.get("number").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+        (number > 0).then(|| Track { number, name: s("name"), project: s("project"), app: s("app") })
+    }
+
+    /// "REAPER 3 KICK": the application, the track number and its name (the number alone for an unnamed track).
+    pub fn label(&self, app: &str) -> String {
+        let app = if self.app.is_empty() { app } else { &self.app };
+        let mut s = format!("{app} {}", self.number);
+        if !self.name.is_empty() {
+            s.push(' ');
+            s.push_str(&self.name);
+        }
+        s
+    }
+}
+
+/// Rewrites a flow's `flow_def.json` with a new label and description, and the track it comes from (`track`,
+/// and the tags `urn:x-wbs:track-number` / `urn:x-wbs:track-name`; None takes them out). Written whole to a new file
+/// and renamed over the old, so a reader never sees half of one. Why: a track renamed in the DAW renames its flow.
+pub fn relabel(dir: &Path, label: &str, description: &str, track: Option<&Track>) -> io::Result<()> {
+    let path = dir.join("flow_def.json");
+    let mut def = read_json(&path).ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no flow_def.json"))?;
+    let Some(o) = def.as_object_mut() else { return Err(io::Error::new(io::ErrorKind::InvalidData, "flow_def.json is not an object")) };
+    o.insert("label".into(), json!(label));
+    o.insert("description".into(), json!(description));
+    let mut tags = o.get("tags").and_then(|t| t.as_object()).cloned().unwrap_or_default();
+    tags.remove("urn:x-wbs:track-number");
+    tags.remove("urn:x-wbs:track-name");
+    match track {
+        Some(t) => {
+            o.insert("track".into(), json!({"number": t.number, "name": t.name, "project": t.project, "app": t.app}));
+            tags.insert("urn:x-wbs:track-number".into(), json!([t.number.to_string()]));
+            tags.insert("urn:x-wbs:track-name".into(), json!([t.name]));
+        }
+        None => {
+            o.remove("track");
+        }
+    }
+    o.insert("tags".into(), Value::Object(tags));
+    let tmp = dir.join("flow_def.json.new");
+    fs::write(&tmp, serde_json::to_vec_pretty(&def).unwrap_or_default())?;
+    fs::rename(&tmp, &path)
+}
+
+// ---------------------------------------------------------------------------------------------
 // Finding flows
 
 /// The two layouts a flow can have.
@@ -612,6 +678,29 @@ mod tests {
             .map(|c| (0..count).map(|i| { let o = (c * len + (start + i) % len) * 4; f32::from_le_bytes(raw[o..o + 4].try_into().unwrap()) }).collect())
             .collect();
         (head, out)
+    }
+
+    #[test]
+    fn track_relabels_the_flow() {
+        let base = scratch("track");
+        let id = new_uuid();
+        let w = Writer::create(&base, &spec(&id, 2, 1000)).unwrap();
+        assert_eq!(Track::read(w.dir()), None, "no script yet");
+        fs::write(w.dir().join(TRACK_FILE), r#"{"number":3,"name":"KICK","project":"beat it","app":"REAPER"}"#).unwrap();
+        let t = Track::read(w.dir()).unwrap();
+        assert_eq!(t.label("X"), "REAPER 3 KICK");
+        assert_eq!(Track { name: String::new(), ..t.clone() }.label("X"), "REAPER 3");
+        relabel(w.dir(), &t.label("X"), "d", Some(&t)).unwrap();
+        let def: Value = serde_json::from_slice(&fs::read(w.dir().join("flow_def.json")).unwrap()).unwrap();
+        assert_eq!(def["label"], "REAPER 3 KICK");
+        assert_eq!(def["track"]["name"], "KICK");
+        assert_eq!(def["tags"]["urn:x-wbs:track-number"][0], "3");
+        assert_eq!(def["tags"]["urn:x-nmos:tag:grouphint/v1.0"][0], "Ward-Beck Plugins", "other tags kept");
+        assert_eq!(def["channel_count"], 2, "the rest kept");
+        relabel(w.dir(), "REAPER 0B34", "d", None).unwrap();
+        let def: Value = serde_json::from_slice(&fs::read(w.dir().join("flow_def.json")).unwrap()).unwrap();
+        assert!(def.get("track").is_none() && def["tags"].get("urn:x-wbs:track-name").is_none());
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
