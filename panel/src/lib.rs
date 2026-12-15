@@ -45,7 +45,7 @@ pub const WIDTH: f32 = 159.0;
 
 pub mod ink {
     use super::Color32;
-    pub const RACK: Color32 = Color32::from_rgb(0x09, 0x0a, 0x0c);
+    pub const RACK: Color32 = Color32::from_rgb(0x05, 0x05, 0x06);
     pub const LABEL: Color32 = Color32::from_rgb(0xe6, 0xea, 0xee);
     pub const SUB: Color32 = Color32::from_rgb(0xdc, 0xe1, 0xe6);
     pub const TINY: Color32 = Color32::from_rgb(0xcf, 0xd5, 0xdb);
@@ -187,6 +187,63 @@ fn shadow(p: &Painter, c: Pos2, r: f32, s: f32) {
     }
 }
 
+/// The module plate, darker than the old rack grey: near black (user, 2026-12-14: "a darker black bg").
+pub const PLATE: [(f32, (u8, u8, u8)); 4] = [(0.0, (0x1c, 0x1e, 0x21)), (0.06, (0x14, 0x16, 0x18)), (0.94, (0x10, 0x11, 0x13)), (1.0, (0x0a, 0x0b, 0x0c))];
+
+/// Tells if a control turns a gain or a pan (a level up and down): its unit is dB, or its name says gain, level,
+/// volume, pan or balance. Why: those turn on the Elma double wing, as on the XTM (insert-panel.ts `isGain`).
+pub fn is_gain(name: &str, unit: &str) -> bool {
+    let n = name.to_lowercase();
+    unit.trim() == "dB" || ["gain", "level", "vol", "pan", "bal", "makeup", "trim"].iter().any(|w| n.contains(w))
+}
+
+/// Paints the barrel Elma knob at `c`, `r` to the rib ends, turned to `a` (radians from 12 o'clock, clockwise), its cap
+/// in `cap` = [highlight, body, edge, pointer]; `wings`: the Elma classic-collet double wing of a gain or pan, a square
+/// tab each side on the pointer's axis, the white line running out onto the reading one. `px`: screen pixels per
+/// drawing pixel (the strokes).
+///
+/// The XTM's knob, drawn at radius 50 (WebRouter ams81.ts / insert-panel.ts): seven ribs 10 wide through the centre
+/// (fourteen rib ends, 25.7° apart) to 50, the barrel 47, a dark ring 41.5, the cap 39, the pointer to 0.78.
+/// Why: one knob across Ward-Beck (user, 2026-12-14: "in the vst plugin we need the elma style knobs").
+pub fn elma_knob(p: &Painter, c: Pos2, r: f32, a: f32, cap: [Color32; 4], wings: bool, px: f32) {
+    let cc = Color32::from_rgb;
+    let k = r / 50.0;
+    let dir = |t: f32| Vec2::new(t.sin(), -t.cos());
+    let d = dir(a);
+    let side = Vec2::new(-d.y, d.x);
+    shadow(p, c, r, px);
+    let skirt = [(0.0, cc(0x3c, 0x40, 0x47)), (0.65, cc(0x1d, 0x1f, 0x23)), (1.0, cc(0x0b, 0x0c, 0x0e))];
+    if wings {
+        let rb = 47.0 * k;
+        let (w, o, i) = (rb * 0.25, rb * 1.34, rb * 0.6);
+        for s in [1.0f32, -1.0] {
+            let q = |l: f32, x: f32| c + d * (l * s) + side * x;
+            p.add(egui::Shape::convex_polygon(vec![q(o, -w), q(o, w), q(i, w), q(i, -w)], cc(0x26, 0x29, 0x2e), Stroke::new((rb * 0.05).max(0.8), cc(0x8a, 0x8f, 0x96))));
+        }
+        p.line_segment([c + d * (o - rb * 0.06), c + d * (rb * 0.86)], Stroke::new(rb * 0.09, cc(0xf4, 0xf4, 0xef)));
+    }
+    // the barrel, then its ribs over it (as the XTM draws them): fourteen rounded bars from the dark ring out past the
+    // barrel, each lit on the side towards the light
+    radial(p, c, 47.0 * k, &skirt, Vec2::new(-0.2, -0.3));
+    p.circle_stroke(c, 47.0 * k, Stroke::new(0.8 * k, cc(0x0b, 0x0c, 0x0d)));
+    for i in 0..14 {
+        let t = a + i as f32 * std::f32::consts::PI / 7.0;
+        let e = dir(t);
+        let s2 = Vec2::new(-e.y, e.x);
+        let q = |l: f32, x: f32| c + e * (l * k) + s2 * (x * k);
+        // lighter towards the top left
+        let lit = (0.5 - 0.5 * (t - (-0.8f32)).cos()).clamp(0.0, 1.0);
+        let fill = lerp(cc(0x4a, 0x4f, 0x57), cc(0x1a, 0x1c, 0x20), lit);
+        p.add(egui::Shape::convex_polygon(vec![q(50.0, -3.6), q(50.0, 3.6), q(40.0, 5.0), q(40.0, -5.0)], fill, Stroke::new((0.9 * k).max(0.6), cc(0x06, 0x07, 0x08))));
+    }
+    // the dark ring, the cap, its light, the pointer
+    p.circle_filled(c, 41.5 * k, cc(0x0e, 0x0f, 0x11));
+    let [hi, body, edge, pointer] = cap;
+    radial(p, c, 39.0 * k, &[(0.0, hi), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
+    p.circle_stroke(c, 38.0 * k, Stroke::new(0.9 * k, Color32::from_rgba_unmultiplied(0xff, 0xff, 0xff, 0x30)));
+    p.line_segment([c + d * (7.0 * k), c + d * (39.0 * k * 0.92)], Stroke::new((3.2 * k).max(1.2), pointer));
+}
+
 // ---------------------------------------------------------------------------------------------
 // The face of one module
 
@@ -244,7 +301,7 @@ impl Face {
         gradient_rect(
             p,
             r,
-            &[(0.0, c(0x38, 0x3e, 0x44)), (0.06, c(0x2c, 0x31, 0x36)), (0.94, c(0x25, 0x29, 0x2e)), (1.0, c(0x1d, 0x20, 0x24))],
+            &PLATE.map(|(t, (r, g, b))| (t, c(r, g, b))),
             true,
         );
         let trim = [(0.0, Color32::WHITE), (0.45, c(0xd2, 0xd6, 0xda)), (0.55, c(0x9c, 0xa2, 0xa8)), (1.0, c(0xe4, 0xe7, 0xea))];
@@ -536,6 +593,14 @@ impl Face {
             p.circle_stroke(c, r, Stroke::new(self.s(1.5), cc(0x0a, 0x0b, 0x0d)));
             p.circle_stroke(c, r * 0.96, hilite);
             p.line_segment([c, c + d * r * 0.9], Stroke::new(self.s(2.6), pointer));
+            if map::on() {
+                map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
+            }
+            return resp.on_hover_text(format!("{}: {}", param.name(), param));
+        }
+        if !o.wing {
+            // the barrel Elma, its double wing on a gain or a pan
+            elma_knob(p, c, r, a, [hi, body, edge, pointer], is_gain(param.name(), param.unit()), self.scale);
             if map::on() {
                 map::note(p.ctx(), "knob", param.name(), &param.to_string(), resp.rect);
             }

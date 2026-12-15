@@ -127,6 +127,9 @@ pub struct Knob {
     pub scale_r: Option<f32>,
     #[serde(default)]
     pub small: bool,
+    /// its unit ("dB": a gain, on the Elma double wing)
+    #[serde(default)]
+    pub unit: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -568,7 +571,7 @@ impl Rack {
     pub fn show(&self, ui: &mut Ui, setter: &ParamSetter, wiring: &dyn Wiring) {
         let ctx = ui.ctx().clone();
         let room = ui.max_rect();
-        ui.painter().rect_filled(room, 0.0, hex(0x15171a));
+        ui.painter().rect_filled(room, 0.0, hex(0x050506));
         if !has_bold(&ctx) {
             setup(&ctx);
             ctx.request_repaint();
@@ -617,7 +620,8 @@ impl Rack {
         let mw = f.width();
         let r = Rect::from_min_size(g.o, Vec2::new(g.s(mw), g.s(MOD_H)));
         // the Ward-Beck.ca rack grey, a silver trim down each edge
-        linear_rect(&p, r, &[(0.0, hex(0x2b3035)), (0.06, hex(0x212529)), (0.94, hex(0x1b1e21)), (1.0, hex(0x141618))], true);
+        linear_rect(&p, r, &crate::PLATE.map(|(t, (rr, gg, bb))| (t, Color32::from_rgb(rr, gg, bb))), true);
+        OWN_KNOBS.with(|o| o.set(OWN_KNOB_FACES.iter().any(|m| f.id.starts_with(m))));
         let trim = [(0.0, Color32::WHITE), (0.45, hex(0xd2d6da)), (0.55, hex(0x9ca2a8)), (1.0, hex(0xe4e7ea))];
         let tw = g.s(4.0);
         linear_rect(&p, Rect::from_min_size(r.min, Vec2::new(tw, r.height())), &trim, true);
@@ -858,6 +862,14 @@ fn knob(ui: &mut Ui, setter: &ParamSetter, wiring: &dyn Wiring, mm: &Mm, k: &Kno
     resp.on_hover_text(format!("{}: {said}", k.label))
 }
 
+/// The faces that keep their own knobs (as on the XTM, insert-panel.ts OWN_KNOBS: "excep the M402 406", "and 401",
+/// the M404's Marconi knobs); every other face turns the barrel Elma.
+const OWN_KNOB_FACES: [&str; 4] = ["M401", "M402", "M404", "M406"];
+thread_local! {
+    /// The face being drawn keeps its own knobs (set by `module` for each face).
+    static OWN_KNOBS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn paint_knob(p: &Painter, mm: &Mm, k: &Knob, c: Pos2, t: f32) {
     let r = mm.s(k.d / 2.0);
     let lr = mm.s(k.scale_r.unwrap_or(k.d / 2.0 + 3.5));
@@ -924,6 +936,13 @@ fn paint_knob(p: &Painter, mm: &Mm, k: &Knob, c: Pos2, t: f32) {
         p.circle_stroke(c, r * 0.972, hilite);
         p.circle_filled(c, r * 0.705, hex(0x141619));
         p.circle_stroke(c, r * 0.705, Stroke::new(mm.s(0.22), hex(0x090a0c)));
+        return;
+    }
+    if !OWN_KNOBS.with(|o| o.get()) {
+        // the barrel Elma on every knob, its double wing on a gain or a pan (user, 2026-12-14: "in the vst plugin we
+        // need the elma style knobs"); the M401 / M402 / M404 / M406 faces keep their own, as on the XTM
+        let [hi, body, edge] = cap_colours(cap);
+        crate::elma_knob(p, c, r, a, [hi, body, edge, pointer_colour(cap)], crate::is_gain(&k.key, k.unit.as_deref().unwrap_or("")), mm.s(1.0));
         return;
     }
     // the ribbed skirt, turning with the knob (its light too: the gradient is on the turned outline)
