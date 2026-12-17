@@ -17,7 +17,7 @@ crate-type = ["cdylib", "rlib"]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git" }
 wbs-panel = { path = "../panel" }
 # the Tap's LTC encoder (WBSps.ca/.cargo/config.toml points it at the local clone)
-wbs-generators = { git = "https://github.com/WardBeckSystems/Ward-Beck-Generators" }
+wbs-generators = { git = "https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
