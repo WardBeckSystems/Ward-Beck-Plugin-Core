@@ -3,12 +3,12 @@
 //! RBX30 this is a stereo remote control for a LEFT and right … a reverb remote for BX20 and then another for REMT
 //! that is a plate reverb that has a long and short button").
 //!
-//! RBX30: a stereo spring. Each side its own tank: the dry signal through a chain of eight steep allpasses (the
+//! M465S (its id: RBX30): a stereo spring. Each side its own tank: the dry signal through a chain of eight steep allpasses (the
 //! spring's dispersion, its chirp), then four damped feedback combs and two allpasses (Schroeder–Moorer), rolled off
 //! above 4.5 kHz as a spring is. DECAY LEFT and RIGHT (2 … 4.5 s, the remote's two knobs) each tank's T60: a comb of
 //! delay d samples feeds back g = 10^(−3·d / (T60·fs)), so every comb falls 60 dB in T60.
 //!
-//! REMT: a plate. Eight damped combs and four allpasses a side, denser and brighter (damping above 9 kHz), the right
+//! M465P (its id: REMT): a plate. Eight damped combs and four allpasses a side, denser and brighter (damping above 9 kHz), the right
 //! side's delays spread 23 samples from the left's for width. LONG / SHORT (the remote's two keys) move the damper:
 //! it travels as a motor drives it, about 3 s end to end, the T60 following it (4.5 s open … 1.8 s against the plate);
 //! the VU on the remote shows where it is (user, 2026-12-09: "the remt needs a vertical vu meter showing the amount
@@ -77,16 +77,17 @@ impl Tank {
     }
 }
 
+/// The M465S Stereo Spring Reverb or the M465P Plate Reverb, with its remote's settings: each channel has its own tank.
 pub struct Reverb {
     plate: bool,
     rate: u32,
     tanks: Vec<Tank>,
     insert: bool,
     mix: f32,
-    /// RBX30: [left, right] T60; REMT: long or short
+    /// M465S: [left, right] T60; M465P: long or short
     decay: [f32; 2],
     long: bool,
-    /// REMT: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
+    /// M465P: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
     damp: f32,
     tail: f32,
     /// the return's level a side (left: the even channels, right: the odd), for the remote's two square meters
@@ -97,7 +98,9 @@ impl Reverb {
     fn new(plate: bool) -> Reverb {
         Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
     }
+    /// Makes the M465S: a spring a side, DECAY LEFT and RIGHT 3 s, MIX 30 %, IN lit.
     pub fn spring() -> Reverb { Reverb::new(false) }
+    /// Makes the M465P: a plate a side, LONG, MIX 30 %, IN lit.
     pub fn plate() -> Reverb { Reverb::new(true) }
     fn t60(&self, side: usize) -> f32 { if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
     fn build(&mut self, chans: usize) {
@@ -148,7 +151,7 @@ impl Dsp for Reverb {
         else { json!({"insert": self.insert, "mix": self.mix, "decay_l": self.decay[0], "decay_r": self.decay[1]}) }
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-        let id = if self.plate { "REMT" } else { "RBX30" };
+        let id = if self.plate { "M465P" } else { "M465S" };
         for (k, v) in c {
             match (k.as_str(), self.plate) {
                 ("insert", _) => self.insert = flag(k, v)?,
@@ -165,7 +168,7 @@ impl Dsp for Reverb {
     }
     fn meters(&self) -> Value {
         let db = if self.tail > 1e-6 { 20.0 * self.tail.log10() } else { -120.0 };
-        // ret_l / ret_r: each side's return in VU (0 VU = −18 dBFS), the RBX30's two square meters
+        // ret_l / ret_r: each side's return in VU (0 VU = −18 dBFS), the M465S's two square meters
         let vu = |a: f32| if a > 1e-6 { ((20.0 * a.log10() + 18.0) * 10.0).round() / 10.0 } else { -40.0 };
         json!({"ret_l": vu(self.ret[0]), "ret_r": vu(self.ret[1]), "lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long,
                "vu": if self.plate { ((-20.0 + 23.0 * self.damp) * 10.0).round() / 10.0 } else { -20.0 }, "damp": (self.damp * 100.0).round() / 100.0})

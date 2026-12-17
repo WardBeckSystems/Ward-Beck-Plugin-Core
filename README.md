@@ -67,7 +67,7 @@ numbered, ranges and defaults, signal flow, the same DSP in the Audio Tap, speci
 | M406B Compressor/Limiter | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compressor-Limiter/blob/main/SOFTWARE/plugin/MANUAL.md) |
 | M466 Compressor - Limiter | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
 | M467 Noise Gate | [MANUAL.md](https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module/blob/main/SOFTWARE/plugin/MANUAL.md) |
-| SONIC Distortion | [MANUAL.md](https://github.com/WardBeckSystems/DIST.WBSps.ca/blob/main/plugin/MANUAL.md) |
+| M459S SONIC Distortion | [MANUAL.md](https://github.com/WardBeckSystems/DIST.WBSps.ca/blob/main/plugin/MANUAL.md) |
 | Watermark | [MANUAL.md](https://github.com/WardBeckSystems/Ward-Beck-Watermark/blob/main/MANUAL.md) |
 | MXL Bridge | [MANUAL.md](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/blob/main/bridge/MANUAL.md) |
 

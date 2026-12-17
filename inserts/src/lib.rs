@@ -22,8 +22,11 @@ use std::collections::BTreeMap;
 pub trait Dsp: Send {
     /// `chans`: planar audio, processed in place.
     fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]);
+    /// The settings to save, as JSON, by the names that `set` takes.
     fn settings(&self) -> Value;
+    /// Changes the settings named; a wrong name or a value out of range is the error.
     fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String>;
+    /// What the lamps, the meters and the screens of the face show, as JSON.
     fn meters(&self) -> Value;
     /// Process with a KEY input (planar; the M467's detector listens to it). A module without one ignores it.
     fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], _key: &[&[f32]]) {
@@ -62,6 +65,8 @@ pub struct ModuleDef {
     make: fn() -> Box<dyn Dsp>,
 }
 
+/// Every module that can be inserted. An `id` is for good (saved settings and the API use it); the face may show a newer model
+/// number: AEC-1 M705E, CTC-1 M705C, RBX30 M465S, REMT M465P, DLY-1K M423K, RMA-404 M400F, SONIC M459S, M466S M401.
 pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "M404", name: "Hi-Lo Pass Equalizer", year: 1968, category: "FILTERS", make: || Box::new(filters::M404Insert::default()) },
     ModuleDef { id: "M464", name: "High Pass Low Pass Filter", year: 1976, category: "FILTERS", make: || Box::new(filters::M464Insert::default()) },
@@ -109,10 +114,12 @@ pub const MODULES: &[ModuleDef] = &[
 /// autofader"); a chain saved with it must still load, without it.
 pub const RETIRED: &[(&str, &str)] = &[("M807", "redundant with the AUTOFADER (P160)")];
 
+/// The modules as JSON: `id`, `name`, `year`, `category` of each.
 pub fn modules_json() -> Value {
     Value::Array(MODULES.iter().map(|m| json!({"id": m.id, "name": m.name, "year": m.year, "category": m.category})).collect())
 }
 
+/// One module in a chain: its id, whether it is on, and its DSP.
 pub struct Insert {
     pub module: &'static str,
     pub on: bool,
@@ -120,6 +127,7 @@ pub struct Insert {
 }
 
 impl Insert {
+    /// Makes the module with this id, with its defaults (None: no such module).
     pub fn new(module: &str) -> Option<Insert> {
         // The M466P Peak Limiter, retired 2026-12-13|59 into the M466L (user: "this limiter should be retired and
         // consolidated with the M466L"): a saved M466P loads as an M466L in TRUE PEAK, its settings by the same names.
@@ -130,6 +138,7 @@ impl Insert {
         Some(Insert { module: d.id, on: true, dsp: Box::new(Pre::new((d.make)())) })
     }
 
+    /// The module as JSON: `module`, `on`, `settings`, and `meters` when asked.
     pub fn json(&self, meters: bool) -> Value {
         let mut v = json!({"module": self.module, "on": self.on, "settings": self.dsp.settings()});
         if meters {
@@ -416,15 +425,18 @@ macro_rules! rate_and_process {
 
 /// M466S Noise Reduction (spectral, its own file).
 mod m466s;
-/// AEC-1 echo canceller, CTC-1 crosstalk canceller (the PROCESSING rack's ECHO tab).
+/// M705E (id AEC-1) echo canceller, M705C (id CTC-1) crosstalk canceller (the PROCESSING rack's ECHO tab).
 mod aec;
 mod ctc;
-/// Crosstalk cancellation: the geometry, the head shadow, and Colin Fahy's Python rewritten for files (CTC-1's library).
+/// Crosstalk cancellation: the geometry, the head shadow, and Colin Fahy's Python rewritten for files (the M705C's library).
 pub mod xtc;
+/// M465S spring and M465P plate reverb (ids RBX30, REMT).
 mod reverb;
+/// M423K delay, 1 … 1000 ms (id DLY-1K).
 mod delay;
+/// M400F defective module (id RMA-404).
 mod rma404;
-/// SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
+/// M459S SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
 pub mod sonic;
 mod m466parts;
 /// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).

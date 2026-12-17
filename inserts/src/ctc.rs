@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! CTC-1, a crosstalk canceller for a pair of loudspeakers (user, 2026-12-12: "echo cancelation … these should be in
+//! M705C (its id: CTC-1), a crosstalk canceller for a pair of loudspeakers (user, 2026-12-12: "echo cancelation … these should be in
 //! the process rack", after github.com/Curly-Mo/crosstalk_cancellation, MIT): each speaker's sound also reaches the far
 //! ear, a little later and a little darker; the CTC sends each speaker an upside-down copy of the other speaker's feed,
 //! late and dark by the same amount, so the copy meets the crosstalk at the far ear and cancels it. Binaural
@@ -29,7 +29,7 @@
 //! ROOM (user, 2026-12-12: "its important that there is a room designation there"): every CTC-1 says which room its
 //! speakers are in, A … E, as Spatial Intercom's users and inputs do (A red, B blue, C green, D pink, E amber). The
 //! geometry belongs to that room's speakers, and the reflections of the room decide how well it cancels. Never blank.
-//! Each CTC-1 also keeps the five rooms themselves as Spatial Intercom's Rooms page has them (xtc::Room: simulation
+//! Each M705C also keeps the five rooms themselves as Spatial Intercom's Rooms page has them (xtc::Room: simulation
 //! on/off, reflection count, size/depth/height/width, six surface attenuations, high and low shelves), `rooms` in its
 //! settings: kept and handed on with the module; the cancelling does not use them (in Spatial Intercom they drive the
 //! encoder's reflections, before the XTC).
@@ -88,6 +88,7 @@ impl Pair {
     }
 }
 
+/// The M705C Crosstalk Canceller: channels in pairs (1/2, 3/4 …), one geometry for all of them.
 pub struct Ctc {
     insert: bool,
     /// which room the speakers are in, A … E
@@ -111,6 +112,7 @@ pub struct Ctc {
 }
 
 impl Ctc {
+    /// Makes a crosstalk canceller, IN lit, in room A, with the defaults: speakers 0.3048 m apart, 0.5588 m away, DEPTH 70 %, LOW CUT 200 Hz.
     pub fn new() -> Ctc {
         let mut c = Ctc {
             insert: true,
@@ -264,7 +266,7 @@ impl Dsp for Ctc {
                 "head_m" => geo.head_m = num(k, v, 0.12, 0.3)?,
                 "depth" => depth = num(k, v, 0.0, 100.0)?,
                 "low_hz" => low = num(k, v, 20.0, 1000.0)?,
-                _ => return Err(format!("CTC-1 has no control '{k}'")),
+                _ => return Err(format!("M705C has no control '{k}'")),
             }
         }
         // the head must fit between the speakers

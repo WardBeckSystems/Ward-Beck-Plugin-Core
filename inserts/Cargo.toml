@@ -6,12 +6,12 @@ name = "wbs-inserts"
 version = "26.12.12"
 edition = "2021"
 license = "Apache-2.0"
-description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M406B, M467, M466S, AEC-1, CTC-1, M401F; xtc: crosstalk cancellation) as chained inserts with JSON settings"
+description = "Ward-Beck module DSPs (M402B, M404, M462, M462A, M462B, M464, M466, M406B, M467, M466S, M705E, M705C, M401F; xtc: crosstalk cancellation) as chained inserts with JSON settings"
 publish = false
 
 [dependencies]
 serde_json = "1"
-# the FFT of the M466S and the AEC-1 (GPU audit 3.4: planned once, AVX/SSE/NEON; replaced a radix-2 loop)
+# the FFT of the M466S and the M705E (GPU audit 3.4: planned once, AVX/SSE/NEON; replaced a radix-2 loop)
 rustfft = "6.4"
 # Each module's DSP from its own module repo, without its VST (WBSps.ca/.cargo/config.toml points these at the local clones)
 wbs-m466 = { git = "https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module", default-features = false }

@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! RMA-404, the defective module (user, 2026-12-09: "I would like a RMA-404 this is a defective module. This module
+//! M400F (its id: RMA-404), the defective module (user, 2026-12-09: "I would like a RMA-404 this is a defective module. This module
 //! generates noises, buzzes, hums. it also generates flutter and cross talk each needs a switch"): the faults a
 //! signal path picks up, each on its own switch, to train ears and test what is downstream.
 //!
@@ -36,6 +36,7 @@ impl Pink {
 
 const DLY: usize = 4096;
 
+/// The M400F Defective Module: noise, buzz, hum, flutter and crosstalk, each on its own switch.
 pub struct Rma404 {
     insert: bool,
     noise: bool,
@@ -60,6 +61,7 @@ pub struct Rma404 {
 }
 
 impl Rma404 {
+    /// Makes a defective module, IN lit, every fault switched off (the audio passes unchanged), the mains at 60 Hz.
     pub fn new() -> Rma404 {
         Rma404 { insert: true, noise: false, buzz: false, hum: false, flutter: false, crosstalk: false, hz60: true, rate: 0, seed: 0x1234_5678,
                  pink: Vec::new(), ph: 0.0, wow: 0.0, flt: 0.0, buzz_lp: 0.0, dly: Vec::new(), w: 0, xt_hp: Vec::new(), xt_prev: Vec::new(), scratch: Vec::new() }
@@ -162,7 +164,7 @@ impl Dsp for Rma404 {
                 "flutter" => self.flutter = f,
                 "crosstalk" => self.crosstalk = f,
                 "hz60" => self.hz60 = f,
-                _ => return Err(format!("RMA-404 has no control '{k}'")),
+                _ => return Err(format!("M400F has no control '{k}'")),
             }
         }
         Ok(())

@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! Crosstalk cancellation (XTC), the library under CTC-1: the geometry, the head shadow, and Colin Fahy's
+//! Crosstalk cancellation (XTC), the library under the M705C: the geometry, the head shadow, and Colin Fahy's
 //! crosstalk_cancellation (2016, MIT, kept unchanged in `inserts/reference/crosstalk_cancellation/`) rewritten in Rust,
 //! step for step, for files (user, 2026-12-12: "if we can find a rust library or rewrite the python"; no XTC crate
 //! was found, so this is the rewrite). The live insert is `ctc.rs`; the notes (both XTCs, worked numbers,
@@ -95,7 +95,7 @@ pub fn headshadow(azimuth: f64, r: f64, sr: f64) -> (f64, f64, f64) {
 
 /// Spatial Intercom's per-user XTC settings (`XTCSettings`, Admin › Users › user › XTC), centimetres. It sends them
 /// to its C++ `advanced_binaural_decoder` (`remote.set('xtc', …)`); that DSP is not public, so what it does with them
-/// is not known. The three distances are exactly the Python's three, so CTC-1 takes them as they are (see
+/// is not known. The three distances are exactly the Python's three, so the M705C takes them as they are (see
 /// `to_geometry`).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct SpatialIntercom {
@@ -132,7 +132,7 @@ pub const ROOMS: [(&str, &str); 5] = [("A", "red"), ("B", "blue"), ("C", "green"
 /// One of Spatial Intercom's rooms (`RoomData`, Admin › Rooms › ROOM A … E; `rooms_defs.ts` `defaultRoom`). Its
 /// `advanced_spatializer` (C++, not public) encodes each input that is in a room to 3rd-order Ambisonics with
 /// reflections off the room's six surfaces; these are its controls (`remote.set('reflections' | 'shape' | 'attn' |
-/// 'highshelf' | 'lowshelf')`). Every input in a room, every user's default room and every CTC-1 names one of these
+/// 'highshelf' | 'lowshelf')`). Every input in a room, every user's default room and every M705C names one of these
 /// (user, 2026-12-12: "its important that there is a room designation there … this should be applied to this as
 /// well"). Units are as Spatial Intercom gives them (size unnamed, probably metres; the rest proportions 0 … 1).
 #[derive(Clone, Copy, PartialEq, Debug)]

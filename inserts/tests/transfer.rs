@@ -2,7 +2,7 @@
 //! The done-when of the CM-15 Transfer Function Analyser (XTM.WBSps.ca#137), with the modules themselves: "measuring a
 //! DLY-1K at 10 ms + M462 bell +6 dB at 1 kHz reads 10.00 ms and +6 ± 0.3 dB with coherence > 0.95".
 //!
-//! 10 s of pink noise (as the Generators' pink) through the DLY-1K insert (TIME 10 ms) and the M462 insert (MID 1 kHz,
+//! 10 s of pink noise (as the Generators' pink) through the M423K (id DLY-1K) insert (TIME 10 ms) and the M462 insert (MID 1 kHz,
 //! +6 dB; LF and HF flat), into the CM-15 insert as its flow, the pink noise as its KEY (the REFERENCE). Mono, 256-frame
 //! blocks at 48 kHz, through `Pre` (Insert::new) as the Tap's racks run them. The CM-14 on the same pink noise reads its
 //! bands within ± 1.25 dB of their mean (its own crate tests the ± 1 dB done-when over twenty noises).
@@ -63,7 +63,7 @@ fn cm15_reads_a_dly1k_at_10_ms_and_an_m462_bell_at_6_db() {
     let mag = m["mag"][68].as_f64().unwrap();
     let coh = m["coh"][68].as_f64().unwrap();
     let mean = m["coh_mean"].as_f64().unwrap();
-    eprintln!("CM-15 on DLY-1K 10 ms + M462 MID 1 kHz +6 dB: {ms} ms, {mag} dB at 1 kHz, coherence {coh} (mean {mean})");
+    eprintln!("CM-15 on M423K 10 ms + M462 MID 1 kHz +6 dB: {ms} ms, {mag} dB at 1 kHz, coherence {coh} (mean {mean})");
     assert_eq!(ms, 10.0);
     assert!((mag - 6.0).abs() <= 0.3, "1 kHz read {mag} dB");
     assert!(coh > 0.95 && mean > 0.95, "coherence {coh}, mean {mean}");

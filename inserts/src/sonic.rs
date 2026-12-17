@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! SONIC, the distortion module (DIST.WBSps.ca; user, 2026-12-09: "another effect called Sonic. This is a distortion
+//! M459S SONIC (its id: SONIC), the distortion module (DIST.WBSps.ca; user, 2026-12-09: "another effect called Sonic. This is a distortion
 //! plugin that has one knob called Magic that just takes the signal and distorts it and mixes in the distortion").
 //!
 //!   MAGIC  0 … 1: how hard the signal is driven into the clipper and how much of it is mixed in. The clean signal
@@ -18,6 +18,7 @@ use serde_json::{json, Map, Value};
 
 /// dBFS of the distortion mixed in over which the HEAT lamp lights
 pub const HEAT_LIT: f32 = -60.0;
+/// The M459S SONIC Distortion: one knob, MAGIC, drives the signal into a clipper and mixes the distortion in.
 pub struct Sonic {
     insert: bool,
     magic: f32,
@@ -30,11 +31,13 @@ pub struct Sonic {
 }
 
 impl Sonic {
+    /// Makes a SONIC, IN lit, MAGIC at 0 (the audio passes unchanged).
     pub fn new() -> Sonic {
         Sonic { insert: true, magic: 0.0, rate: 0, dc_x: Vec::new(), dc_y: Vec::new(), lp: Vec::new(), heat: -120.0 }
     }
     /// MAGIC, 0 … 1 (clamped)
     pub fn set_magic(&mut self, m: f32) { self.magic = m.clamp(0.0, 1.0); }
+    /// Switches IN (false: straight through).
     pub fn set_insert(&mut self, on: bool) { self.insert = on; }
     /// the distortion mixed in, dBFS (−120: none)
     pub fn heat(&self) -> f32 { self.heat }
@@ -85,7 +88,7 @@ impl Dsp for Sonic {
             match k.as_str() {
                 "insert" => self.insert = flag(k, v)?,
                 "magic" => self.magic = num(k, v, 0.0, 1.0)?,
-                _ => return Err(format!("SONIC has no control '{k}'")),
+                _ => return Err(format!("M459S has no control '{k}'")),
             }
         }
         Ok(())

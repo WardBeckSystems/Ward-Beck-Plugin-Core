@@ -1,4 +1,4 @@
-# Crosstalk cancellation (XTC): what CTC-1 is built on
+# Crosstalk cancellation (XTC): what the M705C is built on (the CTC-1 until 2026-12-17: its id is still `CTC-1`)
 
 Kept with the DSP (user, 2026-12-12: "i want to make sure all of this is kept in the rust and dsp library of the cross
 talk echo plugin"). The code:
@@ -6,7 +6,7 @@ talk echo plugin"). The code:
 | | |
 |---|---|
 | `inserts/src/xtc.rs` | the library: geometry, head shadow, Spatial Intercom's XTC settings, and Colin Fahy's Python rewritten in Rust for files (bit-exact against it, see *Checked*) |
-| `inserts/src/ctc.rs` | CTC-1, the live insert (PROCESSING → ECHO in the XTM): the same recursion as a sample-by-sample feedback loop |
+| `inserts/src/ctc.rs` | M705C, the live insert (PROCESSING → ECHO in the XTM): the same recursion as a sample-by-sample feedback loop |
 | `inserts/examples/xtc.rs` | the Python's command, in Rust: `cargo run --release -p wbs-inserts --example xtc -- in.wav out.wav -s 0.8 -l 1.5 -e 0.215` |
 | `inserts/reference/crosstalk_cancellation/` | the Python and its paper (`CrosstalkCancellation.pdf`), unchanged, MIT, © 2016 Colin Fahy |
 
@@ -19,18 +19,18 @@ reproduces sound from the sides and from behind.
 
 ## ROOM: every XTC has a room
 
-Each CTC-1 carries a room designation, A … E, as Spatial Intercom's users and inputs do. Its badge colours: **A** red,
+Each M705C carries a room designation, A … E, as Spatial Intercom's users and inputs do. Its badge colours: **A** red,
 **B** blue, **C** green, **D** pink, **E** amber. The geometry belongs to that room's speakers, and the room's
-reflections decide how well the cancellation works, so a CTC-1 is never without one (default A; `room` accepts `"C"`
+reflections decide how well the cancellation works, so an M705C is never without one (default A; `room` accepts `"C"`
 or `"ROOM C"`). In Spatial Intercom a user has a default room and each of their inputs a room; an input shown as a bare
 black **ROOM** has none, and should take its user's.
 
-### The rooms themselves (`xtc::Room`, CTC-1 `rooms`)
+### The rooms themselves (`xtc::Room`, M705C `rooms`)
 
 Spatial Intercom's Admin › Rooms page, one tab per room (`RoomData`, `defaultRoom` in its `rooms_defs.ts`). Each input
 that is in a room is encoded by its C++ `advanced_spatializer` (not public) to 3rd-order Ambisonics with reflections
 off the room's six surfaces; the controls it sends are `reflections`, `shape`, `attn`, `highshelf`, `lowshelf`.
-Every CTC-1 keeps all five rooms in its settings (`rooms`: `{"A": RoomData, …}`, a `node.rooms` list, or one RoomData
+Every M705C keeps all five rooms in its settings (`rooms`: `{"A": RoomData, …}`, a `node.rooms` list, or one RoomData
 with its letter), checked against these ranges, and hands them on with the module. The cancelling does not use them:
 in Spatial Intercom they act on the encoder, before the XTC.
 
@@ -69,9 +69,9 @@ Where it sits, per user:
 - A second stereo "ref" bus: stereo sources skip the binaural rendering on this path.
 - The two switches are these two paths: Enable for Binaural (the decoder's output), Enable for Stereo (the ref bus).
 
-Settings per user (`XTCSettings`; `xtc::SpatialIntercom` in Rust; CTC-1 takes them as they are):
+Settings per user (`XTCSettings`; `xtc::SpatialIntercom` in Rust; M705C takes them as they are):
 
-| Field | Default | In the editor | Meaning | CTC-1 |
+| Field | Default | In the editor | Meaning | M705C |
 |---|---|---|---|---|
 | `enabled_bin` | false | Enable for Binaural | XTC on the binaural output | either on = IN |
 | `enabled_st` | false | Enable for Stereo | XTC on the stereo ref path | either on = IN |
@@ -81,7 +81,7 @@ Settings per user (`XTCSettings`; `xtc::SpatialIntercom` in Rust; CTC-1 takes th
 | `accuracy` | 1000 | not shown | sent to the DSP, undocumented (a filter length or a precision?) | carried, not used |
 | user `room` | – | Default Room | A … E | ROOM |
 
-The defaults are a desk: speakers 42 cm apart, the listener 60 cm away. They can also be given to CTC-1 as one object:
+The defaults are a desk: speakers 42 cm apart, the listener 60 cm away. They can also be given to M705C as one object:
 `{"xtc": {…}, "room": "C"}`.
 
 Not known: the algorithm inside its DSP (RACE-style or filter inversion; whether the headtracker steers the XTC). The
@@ -154,9 +154,9 @@ before the final normalisation.
   12 in (30 cm) apart.
 - 2016 Python; ran here unchanged on numpy 1.26 / scipy 1.11 (calling its functions past `audio.load`).
 
-## Live (CTC-1) against the file version
+## Live (M705C) against the file version
 
-| | CTC-1 (`ctc.rs`) | Python / `xtc::cancel_file` |
+| | M705C (`ctc.rs`) | Python / `xtc::cancel_file` |
 |---|---|---|
 | Runs | live, sample by sample | a whole file |
 | Recursion | a cross-coupled feedback loop, yL = L − A·H·LC·z^−D·yR (the series summed for ever) | ~80 copies, stopped at −70 dB |
@@ -173,7 +173,7 @@ test (tone + noise, float 32 at 44.1 kHz, the Python's defaults): the same 22 45
 
 ## Comparison
 
-| | Spatial Intercom XTC | Fahy script | CTC-1 |
+| | Spatial Intercom XTC | Fahy script | M705C |
 |---|---|---|---|
 | Runs | live, per user, in its DSP engine | offline, file in, file out | live, an insert on any flow |
 | Input | binaural decoder output and/or the stereo ref bus | a stereo binaural WAV | channel pairs 1/2, 3/4 … |

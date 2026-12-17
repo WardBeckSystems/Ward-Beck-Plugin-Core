@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The FFT's golden output (GPU audit 3.4, Plugin-Core #1): the M466S and the AEC-1, the two inserts built on an FFT,
+//! The FFT's golden output (GPU audit 3.4, Plugin-Core #1): the M466S and the M705E (id AEC-1), the two inserts built on an FFT,
 //! given a fixed 2 s stereo input at 48 kHz in 256-frame blocks, must give every output sample within 1e-4 (max abs
 //! difference) of the one stored in `tests/golden/fft/<ID>.f32` (planar, little-endian f32: left then right).
 //!

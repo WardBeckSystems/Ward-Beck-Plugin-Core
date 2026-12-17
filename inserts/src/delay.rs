@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! DLY-1K, a delay (user, 2026-12-09: "I would like a DLY-1k this is a delay this is dialable from 1-1000
+//! M423K (its id: DLY-1K), a delay (user, 2026-12-09: "I would like a DLY-1k this is a delay this is dialable from 1-1000
 //! miliseconds"): every channel later by MS (1 … 1000 ms, to the sample: round(ms · fs / 1000)), nothing else; the
 //! time a stream needs to line up with another (a picture, a far speaker, a slower path). IN out: straight through.
 //! A change of MS jumps (no pitch glide): the buffer is read from the new place at once.
@@ -9,6 +9,7 @@ use serde_json::{json, Map, Value};
 
 const MAX_MS: f32 = 1000.0;
 
+/// The M423K Delay: every channel later by the same time, 1 … 1000 ms, to the sample.
 pub struct Delay {
     insert: bool,
     ms: f32,
@@ -18,6 +19,7 @@ pub struct Delay {
 }
 
 impl Delay {
+    /// Makes a delay of 100 ms, IN lit.
     pub fn new() -> Delay {
         Delay { insert: true, ms: 100.0, rate: 0, bufs: Vec::new(), w: 0 }
     }
@@ -54,7 +56,7 @@ impl Dsp for Delay {
             match k.as_str() {
                 "insert" => self.insert = flag(k, v)?,
                 "ms" => self.ms = num(k, v, 1.0, MAX_MS)?.round(),
-                _ => return Err(format!("DLY-1K has no control '{k}'")),
+                _ => return Err(format!("M423K has no control '{k}'")),
             }
         }
         Ok(())

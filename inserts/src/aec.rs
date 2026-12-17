@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! AEC-1, an acoustic echo canceller (user, 2026-12-12: "i would like an echo cancelation … these should be in the
+//! M705E (its id: AEC-1), an acoustic echo canceller (user, 2026-12-12: "i would like an echo cancelation … these should be in the
 //! process rack"): a microphone (the program, every channel) hears the far end coming back out of a loudspeaker (the
 //! KEY input, the far end's feed to that speaker, its channels summed). The AEC learns the room's path from the KEY to
 //! each microphone, its echo, and takes the echo it predicts away, leaving the talker in the room.
@@ -70,6 +70,7 @@ impl Chan {
     }
 }
 
+/// The M705E Echo Canceller: one filter for each microphone channel, one KEY (the far end) for all.
 pub struct Aec {
     insert: bool,
     adapt: f32,
@@ -109,6 +110,7 @@ pub struct Aec {
 }
 
 impl Aec {
+    /// Makes an echo canceller, IN lit, with the defaults: ADAPT 70 %, TAIL 200 ms, SUPPRESS 12 dB, KEY DLY 0 ms.
     pub fn new() -> Aec {
         let mut a = Aec {
             insert: true, adapt: 70.0, tail_ms: 200.0, suppress_db: 12.0, key_ms: 0.0,
@@ -353,7 +355,7 @@ impl Dsp for Aec {
                 "tail_ms" => tail = num(k, v, 20.0, MAX_TAIL_MS)?.round(),
                 // a key, not a state: pressed, the room is forgotten
                 "reset" => reset = flag(k, v)?,
-                _ => return Err(format!("AEC-1 has no control '{k}'")),
+                _ => return Err(format!("M705E has no control '{k}'")),
             }
         }
         (self.insert, self.adapt, self.suppress_db, self.key_ms) = s;
