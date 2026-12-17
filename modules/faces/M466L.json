@@ -349,7 +349,7 @@
     "kind": "text",
     "at": [
      16.5,
-     93
+     91.5
     ],
     "s": "AHEAD ms",
     "size": 2.3
@@ -360,7 +360,7 @@
     "label": "LINK (lit: the channels limited together)",
     "at": [
      12.5,
-     87
+     86
     ],
     "d": 6,
     "colour": "white"
@@ -369,7 +369,7 @@
     "kind": "text",
     "at": [
      21.5,
-     87
+     86
     ],
     "s": "LINK",
     "size": 2
@@ -405,7 +405,7 @@
     "kind": "text",
     "at": [
      39,
-     65
+     63.5
     ],
     "s": "DRIVE dB",
     "size": 2.3
@@ -441,7 +441,7 @@
     "kind": "text",
     "at": [
      16.5,
-     38
+     36.5
     ],
     "s": "RLS ms",
     "size": 2.3

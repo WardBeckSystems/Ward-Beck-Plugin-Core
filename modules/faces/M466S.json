@@ -219,7 +219,7 @@
     "kind": "text",
     "at": [
      39,
-     170.8
+     169.2
     ],
     "s": "THLD"
    },
@@ -227,8 +227,8 @@
     "kind": "led",
     "label": "LEARNING",
     "at": [
-     9.2,
-     122.8
+     15.79,
+     124.6
     ],
     "colour": "amber",
     "meter": "learning",
