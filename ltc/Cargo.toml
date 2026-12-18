@@ -4,7 +4,7 @@
 #   cargo xtask bundle wbs-ltc-gen --release
 [package]
 name = "wbs-ltc-gen"
-version = "26.12.18"
+version = "26.12.19"
 edition = "2021"
 license = "Apache-2.0"
 description = "Ward-Beck LTC Generator: SMPTE ST 12-1 timecode at 24 / 25 / 29.97 DF / 30 / 59.94 DF / 60 / 100 fps, from UTC, the computer's clock, a zone, TAI or the DAW's transport"
