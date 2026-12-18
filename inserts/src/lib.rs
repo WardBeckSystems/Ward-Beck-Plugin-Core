@@ -97,6 +97,7 @@ pub const MODULES: &[ModuleDef] = &[
     ModuleDef { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
     ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
     ModuleDef { id: "M465M", name: "Mono Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::mono_plate()) },
+    ModuleDef { id: "M465T", name: "Stereo Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::stereo_plate()) },
     ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
     ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
     ModuleDef { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },

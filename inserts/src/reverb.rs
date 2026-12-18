@@ -20,6 +20,9 @@
 //! One plate tank for every channel (their sum in, the same return out to each). RT 1 … 4 s, the T60 the wheel sets
 //! and the pointer shows (`rt`). MIX stays 30 %, IN lit (no keys on the plate).
 //!
+//! M465T: the stereo plate (user, 2026-12-17: "the last 2 are stereo plates"): the M465M's handwheel and scale over a
+//! plate tank a side (the M465P's tanks, the right 23 samples spread from the left). RT 1 … 4 s on both sides (`rt`).
+//!
 //! All: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
 //! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level), `ret_l` / `ret_r` (each side's, in VU).
 
@@ -93,8 +96,10 @@ pub struct Reverb {
     /// M465S: [left, right] T60; M465P: long or short
     decay: [f32; 2],
     long: bool,
-    /// M465M: one tank for all channels, its T60 set by the handwheel (1 … 4 s)
+    /// M465M: one tank for all channels
     mono: bool,
+    /// M465M / M465T: the T60 set by the handwheel (1 … 4 s), no damper
+    wheel: bool,
     rt: f32,
     /// M465P: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
     damp: f32,
@@ -105,15 +110,17 @@ pub struct Reverb {
 
 impl Reverb {
     fn new(plate: bool) -> Reverb {
-        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, mono: false, rt: 2.5, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
+        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, mono: false, wheel: false, rt: 2.5, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
     }
     /// Makes the M465S: a spring a side, DECAY LEFT and RIGHT 3 s, MIX 30 %, IN lit.
     pub fn spring() -> Reverb { Reverb::new(false) }
     /// Makes the M465P: a plate a side, LONG, MIX 30 %, IN lit.
     pub fn plate() -> Reverb { Reverb::new(true) }
     /// Makes the M465M: one plate for all channels, the wheel at 2.5 s, MIX 30 %, IN lit.
-    pub fn mono_plate() -> Reverb { Reverb { mono: true, ..Reverb::new(true) } }
-    fn t60(&self, side: usize) -> f32 { if self.mono { self.rt } else if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
+    pub fn mono_plate() -> Reverb { Reverb { mono: true, wheel: true, ..Reverb::new(true) } }
+    /// Makes the M465T: a plate a side, the wheel at 2.5 s, MIX 30 %, IN lit.
+    pub fn stereo_plate() -> Reverb { Reverb { wheel: true, ..Reverb::new(true) } }
+    fn t60(&self, side: usize) -> f32 { if self.wheel { self.rt } else if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
     fn build(&mut self, chans: usize) {
         let fs = self.rate as f32;
         self.tanks = (0..if self.mono { chans.min(1) } else { chans }).map(|c| Tank::new(fs, self.plate, if c % 2 == 1 { 23 } else { 0 })).collect();
@@ -131,7 +138,7 @@ impl Dsp for Reverb {
         if sample_rate == 0 { return; }
         if sample_rate != self.rate || self.tanks.len() != if self.mono { chans.len().min(1) } else { chans.len() } { self.rate = sample_rate; self.build(chans.len()); }
         // the damper moves a third of its travel a second (a motor), the tanks retuned as it goes
-        if self.plate && !self.mono {
+        if self.plate && !self.wheel {
             let want = if self.long { 0.0 } else { 1.0 };
             if self.damp != want {
                 let step = chans.first().map_or(0, |c| c.len()) as f32 / sample_rate as f32 / 3.0;
@@ -171,22 +178,22 @@ impl Dsp for Reverb {
         for (r, p) in self.ret.iter_mut().zip(side) { *r = r.max(p) * 0.9 + p * 0.1; }
     }
     fn settings(&self) -> Value {
-        if self.mono { json!({"insert": self.insert, "mix": self.mix, "rt": self.rt}) }
+        if self.wheel { json!({"insert": self.insert, "mix": self.mix, "rt": self.rt}) }
         else if self.plate { json!({"insert": self.insert, "mix": self.mix, "length": if self.long { 1 } else { 0 }}) }
         else { json!({"insert": self.insert, "mix": self.mix, "decay_l": self.decay[0], "decay_r": self.decay[1]}) }
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-        let id = if self.mono { "M465M" } else if self.plate { "M465P" } else { "M465S" };
+        let id = if self.mono { "M465M" } else if self.wheel { "M465T" } else if self.plate { "M465P" } else { "M465S" };
         for (k, v) in c {
             match (k.as_str(), self.plate) {
                 // the handwheel: one turn from the 4 s stop to the 1 s stop
-                ("rt", true) if self.mono => self.rt = num(k, v, 1.0, 4.0)?,
+                ("rt", true) if self.wheel => self.rt = num(k, v, 1.0, 4.0)?,
                 ("insert", _) => self.insert = flag(k, v)?,
                 ("mix", _) => self.mix = num(k, v, 0.0, 100.0)?,
                 ("decay_l", false) => self.decay[0] = num(k, v, 2.0, 4.5)?,
                 ("decay_r", false) => self.decay[1] = num(k, v, 2.0, 4.5)?,
                 // LONG (1) or SHORT (0): the remote's two keys, one in at a time
-                ("length", true) if !self.mono => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
+                ("length", true) if !self.wheel => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
                 _ => return Err(format!("{id} has no control '{k}'")),
             }
         }
