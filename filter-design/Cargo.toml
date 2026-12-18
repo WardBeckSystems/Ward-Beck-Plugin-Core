@@ -4,7 +4,7 @@
 # independent: shared code is Plugin-Core's). WBSps.ca/.cargo/config.toml points it at this folder.
 [package]
 name = "wbs-filter-design"
-version = "26.12.13"
+version = "26.12.18"
 edition = "2021"
 license = "Apache-2.0"
 description = "Ward-Beck filter sections: f64 biquads and cascades, Butterworth / Bessel / Linkwitz-Riley prototypes to order 16, magnitude-matched and cookbook sections"
