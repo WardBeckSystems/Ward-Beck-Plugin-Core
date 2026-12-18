@@ -46,6 +46,7 @@ fn worked(id: &str) -> Value {
         "M466S" => json!({"hum": true}),
         "RBX30" => json!({"mix": 60.0}),
         "REMT" => json!({"mix": 60.0}),
+        "M465M" => json!({"rt": 1.0}),
         "DLY-1K" => json!({"ms": 10.0}),
         "RMA-404" => json!({"hum": true, "crosstalk": true}),
         "SONIC" => json!({"magic": 0.5}),

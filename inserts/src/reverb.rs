@@ -14,7 +14,13 @@
 //! the VU on the remote shows where it is (user, 2026-12-09: "the remt needs a vertical vu meter showing the amount
 //! of dampening"): `vu` −20 (open, LONG) … +3 (fully damped, SHORT).
 //!
-//! Both: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
+//! M465M: the mono plate (user, 2026-12-17: "a new PLATE module that is 2 module wide. it is a mono plate", the handwheel
+//! over the steel plate "Nachhallzeit / Reverberation time / f = 500 Hz" its only control, "each turn of the crank
+//! removes an amount of baffle", then their mock-up: one full turn of the wheel from the 4 s stop to the 1 s stop).
+//! One plate tank for every channel (their sum in, the same return out to each). RT 1 … 4 s, the T60 the wheel sets
+//! and the pointer shows (`rt`). MIX stays 30 %, IN lit (no keys on the plate).
+//!
+//! All: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
 //! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level), `ret_l` / `ret_r` (each side's, in VU).
 
 use super::{flag, num, Dsp};
@@ -87,6 +93,9 @@ pub struct Reverb {
     /// M465S: [left, right] T60; M465P: long or short
     decay: [f32; 2],
     long: bool,
+    /// M465M: one tank for all channels, its T60 set by the handwheel (1 … 4 s)
+    mono: bool,
+    rt: f32,
     /// M465P: the damper, 0 open (LONG) … 1 against the plate (SHORT), moving toward where the keys want it
     damp: f32,
     tail: f32,
@@ -96,16 +105,18 @@ pub struct Reverb {
 
 impl Reverb {
     fn new(plate: bool) -> Reverb {
-        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
+        Reverb { plate, rate: 0, tanks: Vec::new(), insert: true, mix: 30.0, decay: [3.0, 3.0], long: true, mono: false, rt: 2.5, damp: 0.0, tail: 0.0, ret: [0.0; 2] }
     }
     /// Makes the M465S: a spring a side, DECAY LEFT and RIGHT 3 s, MIX 30 %, IN lit.
     pub fn spring() -> Reverb { Reverb::new(false) }
     /// Makes the M465P: a plate a side, LONG, MIX 30 %, IN lit.
     pub fn plate() -> Reverb { Reverb::new(true) }
-    fn t60(&self, side: usize) -> f32 { if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
+    /// Makes the M465M: one plate for all channels, the wheel at 2.5 s, MIX 30 %, IN lit.
+    pub fn mono_plate() -> Reverb { Reverb { mono: true, ..Reverb::new(true) } }
+    fn t60(&self, side: usize) -> f32 { if self.mono { self.rt } else if self.plate { 4.5 - self.damp * (4.5 - 1.8) } else { self.decay[side.min(1)] } }
     fn build(&mut self, chans: usize) {
         let fs = self.rate as f32;
-        self.tanks = (0..chans).map(|c| Tank::new(fs, self.plate, if c % 2 == 1 { 23 } else { 0 })).collect();
+        self.tanks = (0..if self.mono { chans.min(1) } else { chans }).map(|c| Tank::new(fs, self.plate, if c % 2 == 1 { 23 } else { 0 })).collect();
         self.retune();
     }
     fn retune(&mut self) {
@@ -118,9 +129,9 @@ impl Reverb {
 impl Dsp for Reverb {
     fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
         if sample_rate == 0 { return; }
-        if sample_rate != self.rate || self.tanks.len() != chans.len() { self.rate = sample_rate; self.build(chans.len()); }
+        if sample_rate != self.rate || self.tanks.len() != if self.mono { chans.len().min(1) } else { chans.len() } { self.rate = sample_rate; self.build(chans.len()); }
         // the damper moves a third of its travel a second (a motor), the tanks retuned as it goes
-        if self.plate {
+        if self.plate && !self.mono {
             let want = if self.long { 0.0 } else { 1.0 };
             if self.damp != want {
                 let step = chans.first().map_or(0, |c| c.len()) as f32 / sample_rate as f32 / 3.0;
@@ -132,7 +143,19 @@ impl Dsp for Reverb {
         let (wet, dry) = (self.mix / 100.0, 1.0 - 0.5 * self.mix / 100.0);
         let mut peak = 0f32;
         let mut side = [0f32; 2];
-        // a mono source (one channel) still gets both sides' tanks? no: each channel its own side, as wired
+        // the mono plate: the channels' sum into its one tank, the same return to each
+        if self.mono {
+            if let Some(t) = self.tanks.first_mut() {
+                let n = chans.iter().map(|c| c.len()).min().unwrap_or(0);
+                let k = 1.0 / chans.len().max(1) as f32;
+                for i in 0..n {
+                    let r = t.run(chans.iter().map(|c| c[i]).sum::<f32>() * k);
+                    peak = peak.max(r.abs());
+                    for ch in chans.iter_mut() { ch[i] = ch[i] * dry + r * wet; }
+                }
+            }
+            side = [peak; 2];
+        } else {
         for (c, (ch, t)) in chans.iter_mut().zip(self.tanks.iter_mut()).enumerate() {
             for s in ch.iter_mut() {
                 let r = t.run(*s);
@@ -141,25 +164,29 @@ impl Dsp for Reverb {
                 *s = *s * dry + r * wet;
             }
         }
+        }
         self.tail = self.tail.max(peak) * 0.9 + peak * 0.1;
         // a mono source: its one tank shows on both meters
         if chans.len() == 1 { side[1] = side[0]; }
         for (r, p) in self.ret.iter_mut().zip(side) { *r = r.max(p) * 0.9 + p * 0.1; }
     }
     fn settings(&self) -> Value {
-        if self.plate { json!({"insert": self.insert, "mix": self.mix, "length": if self.long { 1 } else { 0 }}) }
+        if self.mono { json!({"insert": self.insert, "mix": self.mix, "rt": self.rt}) }
+        else if self.plate { json!({"insert": self.insert, "mix": self.mix, "length": if self.long { 1 } else { 0 }}) }
         else { json!({"insert": self.insert, "mix": self.mix, "decay_l": self.decay[0], "decay_r": self.decay[1]}) }
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-        let id = if self.plate { "M465P" } else { "M465S" };
+        let id = if self.mono { "M465M" } else if self.plate { "M465P" } else { "M465S" };
         for (k, v) in c {
             match (k.as_str(), self.plate) {
+                // the handwheel: one turn from the 4 s stop to the 1 s stop
+                ("rt", true) if self.mono => self.rt = num(k, v, 1.0, 4.0)?,
                 ("insert", _) => self.insert = flag(k, v)?,
                 ("mix", _) => self.mix = num(k, v, 0.0, 100.0)?,
                 ("decay_l", false) => self.decay[0] = num(k, v, 2.0, 4.5)?,
                 ("decay_r", false) => self.decay[1] = num(k, v, 2.0, 4.5)?,
                 // LONG (1) or SHORT (0): the remote's two keys, one in at a time
-                ("length", true) => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
+                ("length", true) if !self.mono => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
                 _ => return Err(format!("{id} has no control '{k}'")),
             }
         }
@@ -171,13 +198,31 @@ impl Dsp for Reverb {
         // ret_l / ret_r: each side's return in VU (0 VU = −18 dBFS), the M465S's two square meters
         let vu = |a: f32| if a > 1e-6 { ((20.0 * a.log10() + 18.0) * 10.0).round() / 10.0 } else { -40.0 };
         json!({"ret_l": vu(self.ret[0]), "ret_r": vu(self.ret[1]), "lamp": self.insert, "tail_dbfs": (db * 10.0).round() / 10.0, "long": self.plate && self.long, "short": self.plate && !self.long,
-               "vu": if self.plate { ((-20.0 + 23.0 * self.damp) * 10.0).round() / 10.0 } else { -20.0 }, "damp": (self.damp * 100.0).round() / 100.0})
+               "vu": if self.plate { ((-20.0 + 23.0 * self.damp) * 10.0).round() / 10.0 } else { -20.0 }, "damp": (self.damp * 100.0).round() / 100.0, "rt": (self.t60(0) * 100.0).round() / 100.0})
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wheel_sets_the_mono_plates_tail() {
+        let mut a = Reverb::mono_plate();
+        a.set(json!({"rt": 1}).as_object().unwrap()).unwrap();
+        let mut b = Reverb::mono_plate();
+        b.set(json!({"rt": 4}).as_object().unwrap()).unwrap();
+        assert!((a.t60(0) - 1.0).abs() < 1e-6 && (b.t60(0) - 4.0).abs() < 1e-6);
+        assert!(b.set(json!({"rt": 5}).as_object().unwrap()).is_err(), "the wheel stops at 4 s");
+        // one tank for a stereo pair: both channels carry the same return
+        let (mut l, mut r) = (vec![0f32; 4800], vec![0f32; 4800]);
+        l[0] = 1.0;
+        b.process(48000, &mut [&mut l[..], &mut r[..]]);
+        assert_eq!(b.tanks.len(), 1);
+        assert!((l[4000] - r[4000]).abs() < 1e-6 && l[4000].abs() > 0.0);
+        assert!(b.set(json!({"length": 1}).as_object().unwrap()).is_err(), "the mono plate has only the crank");
+        assert!(b.meters()["rt"].as_f64().unwrap() > 3.9);
+    }
 
     /// T60 seconds of a tank's tail: an impulse in, the time the envelope takes to fall 60 dB from its peak.
     fn t60_of(r: &mut Reverb, fs: u32) -> f32 {
