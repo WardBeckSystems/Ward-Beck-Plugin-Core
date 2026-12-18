@@ -8,6 +8,8 @@
 //!     {"status": true}  {"meters": true}  {"save": true}  {"load": {…}}  {"defaults": "M466"}
 //! wbs_io() -> ptr                              2 × 128 Float32: the block, planar (L then R)
 //! wbs_process(slot, frames, rate) -> 1|0       runs slot's chain over the block in place (0: nothing in)
+//! wbs_nrc(t0, frames, rate, every_minute)       the NRC time signal from t0 (seconds of the local day) into the
+//!                                              first channel of the block (wbs-generators nrc.rs, as the Tap's flow)
 //! ```
 //!
 //! Slots are the router's input rows, "0" … "8". Single-threaded (an AudioWorklet), so the state is a
@@ -114,6 +116,17 @@ pub extern "C" fn wbs_process(slot: u32, frames: u32, rate: u32) -> u32 {
     })
 }
 
+/// The NRC time signal into the first `frames` of the block: the browser's speakers make it from the same code as the
+/// Tap's MXL flow (user, 2026-12-17: "this can be wasm", "then there can be an MXL flow of it").
+#[no_mangle]
+pub extern "C" fn wbs_nrc(t0: f64, frames: u32, rate: u32, every_minute: u32) {
+    S.with(|s| {
+        let mut s = s.borrow_mut();
+        let n = (frames as usize).min(BLOCK);
+        wbs_generators::nrc::fill(t0, rate, every_minute != 0, &mut s.io[..n]);
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -134,5 +147,8 @@ mod tests {
         assert_eq!(command(r#"{"defaults":"M464"}"#)["lf"], 3);
         let saved = command(r#"{"save":true}"#);
         assert_eq!(saved["1"][0]["module"], "M466");
+        // the NRC tone on the hour: loud from its first block
+        wbs_nrc(3600.0, 128, 48000, 0);
+        assert!(unsafe { std::slice::from_raw_parts(io, 128) }.iter().any(|v| v.abs() > 0.05));
     }
 }

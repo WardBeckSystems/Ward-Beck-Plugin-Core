@@ -2832,6 +2832,11 @@ name = "wbs-generators"
 version = "1.0.0"
 
 [[package]]
+name = "wbs-generators"
+version = "1.0.0"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Generators#1fc184376dd6c215a986eed3a00d4ab52ed0f95a"
+
+[[package]]
 name = "wbs-graphic-eq"
 version = "26.12.13"
 dependencies = [
@@ -2888,7 +2893,7 @@ version = "26.12.14"
 dependencies = [
  "libc",
  "nih_plug",
- "wbs-generators",
+ "wbs-generators 1.0.0",
  "wbs-panel",
  "windows-sys 0.59.0",
 ]
@@ -3046,6 +3051,7 @@ name = "wbs-web-dsp"
 version = "26.12.12"
 dependencies = [
  "serde_json",
+ "wbs-generators 1.0.0 (git+https://github.com/WardBeckSystems/Ward-Beck-Generators)",
  "wbs-inserts",
 ]
 
