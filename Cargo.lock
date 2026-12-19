@@ -2803,7 +2803,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-filter-design"
-version = "26.12.20"
+version = "26.12.21"
 
 [[package]]
 name = "wbs-fir-filter"
@@ -2846,7 +2846,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-inserts"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "rustfft",
  "serde_json",
@@ -2889,7 +2889,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-ltc-gen"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "libc",
  "nih_plug",
@@ -2900,15 +2900,15 @@ dependencies = [
 
 [[package]]
 name = "wbs-m402b"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m404"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m406b"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m423"
@@ -2926,27 +2926,27 @@ dependencies = [
 
 [[package]]
 name = "wbs-m462"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m462a"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m462b"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m464"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m466"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m467"
-version = "26.12.19"
+version = "26.12.20"
 
 [[package]]
 name = "wbs-m468s"
@@ -2957,7 +2957,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-modules"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "nih_plug",
  "serde_json",
@@ -2974,7 +2974,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-mxl"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "memmap2",
  "serde_json",
@@ -2982,7 +2982,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-mxl-bridge"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "nih_plug",
  "wbs-mxl",
@@ -2991,7 +2991,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-panel"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "nih_plug",
  "nih_plug_egui",
@@ -3048,7 +3048,7 @@ dependencies = [
 
 [[package]]
 name = "wbs-web-dsp"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "serde_json",
  "wbs-generators 1.0.0 (git+https://github.com/WardBeckSystems/Ward-Beck-Generators)",
@@ -3470,7 +3470,7 @@ checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
 
 [[package]]
 name = "xtask"
-version = "26.12.20"
+version = "26.12.21"
 dependencies = [
  "nih_plug_xtask",
 ]
