@@ -1,7 +1,7 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 [package]
 name = "wbs-panel"
-version = "26.12.19"
+version = "26.12.20"
 edition = "2021"
 license = "Apache-2.0"
 description = "Ward-Beck module front panels for plugin editors: each module's face as the XTM (xtm.wbsps.ca) draws it, laid out from its face.json"
