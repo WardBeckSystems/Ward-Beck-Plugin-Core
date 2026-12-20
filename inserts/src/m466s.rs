@@ -2,25 +2,25 @@
 //! M466S Noise Reduction (user, 2026-12-07: "in the filters I would like a M466S that is a Noise reduction plugin. It
 //! should be styled on the M466 but be a noise reduction set up with controls").
 //!
-//! Spectral, the Wiener kind: each channel framed 1024 samples, a √Hann window, hop 256 (75 % overlap), FFT; a noise
+//! Spectral, the Wiener kind: each channel framed 1024 samples, a √Hann window, hop 256 (75 % overlap), FFT (Fast Fourier Transform); a noise
 //! profile per bin; a gain per bin from the bin's signal-to-noise; inverse FFT and overlap-add. 1024 samples of delay
-//! (21 ms at 48 kHz).
+//! (21 milliseconds at 48 kilohertz).
 //!
 //! The noise profile N(k): LEARN held in captures it (the mean of the frames while it is in: play only the noise);
-//! ADAPT follows it all the time (each bin's minimum, smoothed, rising 3 dB a second, so a steady fan or hiss is
+//! ADAPT follows it all the time (each bin's minimum, smoothed, rising 3 decibels a second, so a steady fan or hiss is
 //! found again whatever is playing). Both off: the profile stays as it is.
 //!
-//! The gain: the a-priori SNR, decision-directed (SMOOTH 0 … 100 % = α 0.5 … 0.99: the higher, the less the
+//! The gain: the a-priori SNR (Signal-to-Noise Ratio), decision-directed (SMOOTH 0 … 100 % = α 0.5 … 0.99: the higher, the less the
 //! "birdies" of musical noise, the more the tails are smeared),
-//!     ξ = α·G²prev·P/N + (1 − α)·max(P / (THLD·N) − 1, 0),   G = ξ / (1 + ξ)
-//! THLD (−10 … +20 dB) how far over the profile a bin must be to be kept; then smoothed across three bins, held no
-//! lower than the floor REDUCTION sets (0 … 40 dB: the most it ever takes away, never a hard gate), and RLS (10 …
-//! 1000 ms) how slowly a bin's gain falls (it rises at once, so the start of a word is never lost).
+//!     ξ = α·G²prev·P/N + (1 − α)·maximum(P / (THRESHOLD·N) − 1, 0),   G = ξ / (1 + ξ)
+//! THRESHOLD (−10 … +20 decibels) how far over the profile a bin must be to be kept; then smoothed across three bins, held no
+//! lower than the floor REDUCTION sets (0 … 40 decibels: the most it ever takes away, never a hard gate), and RELEASE (10 …
+//! 1000 milliseconds) how slowly a bin's gain falls (it rises at once, so the start of a word is never lost).
 //!
-//! HUM: notches on the mains and its next four harmonics (50 Hz, or 60 with 60 in), before the spectral part.
-//! INS: the whole module in or out; NR: the spectral part in or out (HUM still works with NR out).
+//! HUM: notches on the mains and its next four harmonics (50 hertz, or 60 with 60 in), before the spectral part.
+//! INSERT: the whole module in or out; NOISE REDUCTION: the spectral part in or out (HUM still works with NOISE REDUCTION out).
 //!
-//! Meters: `red_db` (how much it is taking away, the energy-weighted mean), `nr_led` (more than 3 dB), `led6`,
+//! Meters: `red_db` (how much it is taking away, the energy-weighted mean), `nr_led` (more than 3 decibels), `led6`,
 //! `led12`, `noise_dbfs` (the profile's level), `learning`.
 
 use super::{flag_setting, number_setting, Dsp};
@@ -28,289 +28,289 @@ use rustfft::{num_complex::Complex, FftPlanner};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
-const N: usize = 1024;
-const HOP: usize = N / 4;
-const BINS: usize = N / 2 + 1;
+const FRAME_LENGTH: usize = 1024;
+const HOP: usize = FRAME_LENGTH / 4;
+const BINS: usize = FRAME_LENGTH / 2 + 1;
 const HARMONICS: usize = 5;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
     pub insert: bool,
-    pub nr: bool,
+    pub noise_reduction: bool,
     pub learn: bool,
     pub adapt: bool,
     pub hum: bool,
     pub hum60: bool,
-    pub reduction_db: f32,
-    pub thld_db: f32,
+    pub reduction_decibels: f32,
+    pub threshold_decibels: f32,
     pub smooth: f32,
-    pub rls_ms: f32,
+    pub release_milliseconds: f32,
 }
 
 impl Default for Settings {
     fn default() -> Settings {
-        Settings { insert: true, nr: true, learn: false, adapt: true, hum: false, hum60: false, reduction_db: 12.0, thld_db: 6.0, smooth: 60.0, rls_ms: 100.0 }
+        Settings { insert: true, noise_reduction: true, learn: false, adapt: true, hum: false, hum60: false, reduction_decibels: 12.0, threshold_decibels: 6.0, smooth: 60.0, release_milliseconds: 100.0 }
     }
 }
 
-/// An FFT of one size, planned once (rustfft; GPU audit 3.4): forward and inverse on split re / im buffers, in place,
+/// An FFT of one size, planned once (rustfft; GPU (Graphics Processing Unit) audit 3.4): forward and inverse on split real / imaginary buffers, in place,
 /// through a buffer and scratch of its own, so running it allocates nothing. The inverse is unscaled, as the radix-2
 /// FFT it replaced (same sign convention: forward e^-i).
 pub(crate) struct Fft {
-    fwd: Arc<dyn rustfft::Fft<f32>>,
-    inv: Arc<dyn rustfft::Fft<f32>>,
-    buf: Vec<Complex<f32>>,
+    forward: Arc<dyn rustfft::Fft<f32>>,
+    inverse: Arc<dyn rustfft::Fft<f32>>,
+    buffer: Vec<Complex<f32>>,
     scratch: Vec<Complex<f32>>,
 }
 
 impl Fft {
-    pub(crate) fn new(n: usize) -> Fft {
+    pub(crate) fn new(size: usize) -> Fft {
         let mut planner = FftPlanner::new();
-        let (fwd, inv) = (planner.plan_fft_forward(n), planner.plan_fft_inverse(n));
-        let scratch = vec![Complex::default(); fwd.get_inplace_scratch_len().max(inv.get_inplace_scratch_len())];
-        Fft { fwd, inv, buf: vec![Complex::default(); n], scratch }
+        let (forward, inverse) = (planner.plan_fft_forward(size), planner.plan_fft_inverse(size));
+        let scratch = vec![Complex::default(); forward.get_inplace_scratch_len().max(inverse.get_inplace_scratch_len())];
+        Fft { forward, inverse, buffer: vec![Complex::default(); size], scratch }
     }
 
-    /// In place on `re` / `im` (each the planned size); `inv`: the inverse, unscaled.
-    pub(crate) fn run(&mut self, re: &mut [f32], im: &mut [f32], inv: bool) {
-        for ((c, &r), &i) in self.buf.iter_mut().zip(re.iter()).zip(im.iter()) {
-            *c = Complex::new(r, i);
+    /// In place on `real` / `imaginary` (each the planned size); `inverse`: the inverse, unscaled.
+    pub(crate) fn run(&mut self, real: &mut [f32], imaginary: &mut [f32], inverse: bool) {
+        for ((bin, &real_value), &imaginary_value) in self.buffer.iter_mut().zip(real.iter()).zip(imaginary.iter()) {
+            *bin = Complex::new(real_value, imaginary_value);
         }
-        let plan = if inv { &self.inv } else { &self.fwd };
-        plan.process_with_scratch(&mut self.buf, &mut self.scratch);
-        for ((c, r), i) in self.buf.iter().zip(re.iter_mut()).zip(im.iter_mut()) {
-            *r = c.re;
-            *i = c.im;
+        let plan = if inverse { &self.inverse } else { &self.forward };
+        plan.process_with_scratch(&mut self.buffer, &mut self.scratch);
+        for ((bin, real_value), imaginary_value) in self.buffer.iter().zip(real.iter_mut()).zip(imaginary.iter_mut()) {
+            *real_value = bin.re;
+            *imaginary_value = bin.im;
         }
     }
 }
 
-/// A notch (RBJ), direct form I.
+/// A notch (RBJ (Robert Bristow-Johnson (audio equaliser cookbook))), direct form I.
 #[derive(Clone, Copy, Default)]
 struct Notch {
-    b: [f32; 3],
-    a: [f32; 2],
-    x: [f32; 2],
-    y: [f32; 2],
+    numerator: [f32; 3],
+    denominator: [f32; 2],
+    inputs: [f32; 2],
+    outputs: [f32; 2],
 }
 
 impl Notch {
-    fn new(hz: f32, q: f32, rate: f32) -> Notch {
-        if hz >= rate * 0.45 {
-            return Notch { b: [1.0, 0.0, 0.0], ..Default::default() };
+    fn new(frequency_hertz: f32, quality: f32, rate: f32) -> Notch {
+        if frequency_hertz >= rate * 0.45 {
+            return Notch { numerator: [1.0, 0.0, 0.0], ..Default::default() };
         }
-        let w = 2.0 * std::f32::consts::PI * hz / rate;
-        let al = w.sin() / (2.0 * q);
-        let a0 = 1.0 + al;
-        Notch { b: [1.0 / a0, -2.0 * w.cos() / a0, 1.0 / a0], a: [-2.0 * w.cos() / a0, (1.0 - al) / a0], ..Default::default() }
+        let angle = 2.0 * std::f32::consts::PI * frequency_hertz / rate;
+        let alpha = angle.sin() / (2.0 * quality);
+        let normaliser = 1.0 + alpha;
+        Notch { numerator: [1.0 / normaliser, -2.0 * angle.cos() / normaliser, 1.0 / normaliser], denominator: [-2.0 * angle.cos() / normaliser, (1.0 - alpha) / normaliser], ..Default::default() }
     }
-    fn run(&mut self, v: f32) -> f32 {
-        let y = self.b[0] * v + self.b[1] * self.x[0] + self.b[2] * self.x[1] - self.a[0] * self.y[0] - self.a[1] * self.y[1];
-        self.x = [v, self.x[0]];
-        self.y = [y, self.y[0]];
-        y
+    fn run(&mut self, sample: f32) -> f32 {
+        let output = self.numerator[0] * sample + self.numerator[1] * self.inputs[0] + self.numerator[2] * self.inputs[1] - self.denominator[0] * self.outputs[0] - self.denominator[1] * self.outputs[1];
+        self.inputs = [sample, self.inputs[0]];
+        self.outputs = [output, self.outputs[0]];
+        output
     }
 }
 
-/// One channel's STFT state.
-struct Chan {
-    inp: Vec<f32>,
-    out: Vec<f32>,
-    acc: Vec<f32>,
+/// One channel's STFT (Short-Time Fourier Transform) state.
+struct ChannelState {
+    input: Vec<f32>,
+    output: Vec<f32>,
+    accumulator: Vec<f32>,
     rover: usize,
     /// the noise profile (power per bin), the smoothed power, the gains and the last frame's clean estimate
     noise: Vec<f32>,
-    smooth_p: Vec<f32>,
+    smoothed_power: Vec<f32>,
     gain: Vec<f32>,
     learn_sum: Vec<f32>,
-    learn_n: u32,
+    learn_count: u32,
     /// frames seen (the first few seed the smoothed power)
     frames: u32,
     notch: [Notch; HARMONICS],
-    re: Vec<f32>,
-    im: Vec<f32>,
+    work_real: Vec<f32>,
+    work_imaginary: Vec<f32>,
 }
 
-impl Chan {
-    fn new() -> Chan {
-        Chan {
-            inp: vec![0.0; N],
-            out: vec![0.0; N],
-            acc: vec![0.0; N],
-            rover: N - HOP,
+impl ChannelState {
+    fn new() -> ChannelState {
+        ChannelState {
+            input: vec![0.0; FRAME_LENGTH],
+            output: vec![0.0; FRAME_LENGTH],
+            accumulator: vec![0.0; FRAME_LENGTH],
+            rover: FRAME_LENGTH - HOP,
             noise: vec![1e10; BINS],
-            smooth_p: vec![0.0; BINS],
+            smoothed_power: vec![0.0; BINS],
             gain: vec![1.0; BINS],
             learn_sum: vec![0.0; BINS],
-            learn_n: 0,
+            learn_count: 0,
             frames: 0,
             notch: [Notch::default(); HARMONICS],
-            re: vec![0.0; N],
-            im: vec![0.0; N],
+            work_real: vec![0.0; FRAME_LENGTH],
+            work_imaginary: vec![0.0; FRAME_LENGTH],
         }
     }
 }
 
 pub struct M466S {
     rate: f32,
-    s: Settings,
-    win: Vec<f32>,
-    chans: Vec<Chan>,
+    settings: Settings,
+    window: Vec<f32>,
+    channel_states: Vec<ChannelState>,
     fft: Fft,
     /// scratch: each bin's gain before smoothing across bins
-    g: Vec<f32>,
+    raw_gains: Vec<f32>,
     hum_for: Option<(bool, f32)>,
     /// meters
-    red_db: f32,
-    noise_db: f32,
+    reduction_decibels: f32,
+    noise_decibels: f32,
     was_learning: bool,
 }
 
 impl M466S {
     pub fn new(rate: f32) -> M466S {
         // √Hann (periodic): analysis × synthesis = Hann, which at 75 % overlap adds up to 2
-        let win = (0..N).map(|i| (0.5 - 0.5 * (2.0 * std::f32::consts::PI * i as f32 / N as f32).cos()).sqrt()).collect();
-        M466S { rate, s: Settings::default(), win, chans: Vec::new(), fft: Fft::new(N), g: vec![0.0; BINS], hum_for: None, red_db: 0.0, noise_db: -120.0, was_learning: false }
+        let window = (0..FRAME_LENGTH).map(|sample_index| (0.5 - 0.5 * (2.0 * std::f32::consts::PI * sample_index as f32 / FRAME_LENGTH as f32).cos()).sqrt()).collect();
+        M466S { rate, settings: Settings::default(), window, channel_states: Vec::new(), fft: Fft::new(FRAME_LENGTH), raw_gains: vec![0.0; BINS], hum_for: None, reduction_decibels: 0.0, noise_decibels: -120.0, was_learning: false }
     }
     pub fn set_sample_rate(&mut self, rate: f32) {
         self.rate = rate;
         self.hum_for = None;
     }
     pub fn settings(&self) -> Settings {
-        self.s
+        self.settings
     }
-    pub fn set(&mut self, s: Settings) {
-        self.s = s;
+    pub fn set(&mut self, settings: Settings) {
+        self.settings = settings;
     }
 
     #[allow(clippy::needless_range_loop)] // bins indexed side by side across several arrays
-    fn frame(&mut self, c: usize) {
-        let s = self.s;
-        let ch = &mut self.chans[c];
-        for i in 0..N {
-            ch.re[i] = ch.inp[i] * self.win[i];
-            ch.im[i] = 0.0;
+    fn frame(&mut self, channel_index: usize) {
+        let settings = self.settings;
+        let channel = &mut self.channel_states[channel_index];
+        for sample_index in 0..FRAME_LENGTH {
+            channel.work_real[sample_index] = channel.input[sample_index] * self.window[sample_index];
+            channel.work_imaginary[sample_index] = 0.0;
         }
-        self.fft.run(&mut ch.re, &mut ch.im, false);
-        let alpha = 0.5 + 0.49 * (s.smooth / 100.0).clamp(0.0, 1.0);
-        let over = 10f32.powf(s.thld_db / 10.0);
-        let floor = 10f32.powf(-s.reduction_db.max(0.0) / 20.0);
-        let hop_s = HOP as f32 / self.rate;
-        let fall = (-hop_s / (s.rls_ms.max(1.0) / 1000.0)).exp();
-        let rise = 10f32.powf(3.0 / 10.0 * hop_s);
-        let g = &mut self.g;
-        let (mut pin, mut pout) = (0.0f32, 0.0f32);
-        for k in 0..BINS {
-            let p = ch.re[k] * ch.re[k] + ch.im[k] * ch.im[k];
+        self.fft.run(&mut channel.work_real, &mut channel.work_imaginary, false);
+        let alpha = 0.5 + 0.49 * (settings.smooth / 100.0).clamp(0.0, 1.0);
+        let threshold_power = 10f32.powf(settings.threshold_decibels / 10.0);
+        let floor = 10f32.powf(-settings.reduction_decibels.max(0.0) / 20.0);
+        let hop_seconds = HOP as f32 / self.rate;
+        let fall = (-hop_seconds / (settings.release_milliseconds.max(1.0) / 1000.0)).exp();
+        let rise = 10f32.powf(3.0 / 10.0 * hop_seconds);
+        let raw_gains = &mut self.raw_gains;
+        let (mut power_in, mut power_out) = (0.0f32, 0.0f32);
+        for bin in 0..BINS {
+            let power = channel.work_real[bin] * channel.work_real[bin] + channel.work_imaginary[bin] * channel.work_imaginary[bin];
             // the profile
-            if s.learn {
-                ch.learn_sum[k] += p;
-            } else if s.adapt {
-                ch.smooth_p[k] = if ch.frames < 8 { p.max(ch.smooth_p[k] * 0.5 + p * 0.5) } else { 0.9 * ch.smooth_p[k] + 0.1 * p };
+            if settings.learn {
+                channel.learn_sum[bin] += power;
+            } else if settings.adapt {
+                channel.smoothed_power[bin] = if channel.frames < 8 { power.max(channel.smoothed_power[bin] * 0.5 + power * 0.5) } else { 0.9 * channel.smoothed_power[bin] + 0.1 * power };
                 // a minimum, rising slowly (×2: the minimum of a noisy power sits under its mean)
-                let m = ch.smooth_p[k] * 2.0;
-                ch.noise[k] = if m < ch.noise[k] { m.max(1e-12) } else { ch.noise[k] * rise };
+                let minimum = channel.smoothed_power[bin] * 2.0;
+                channel.noise[bin] = if minimum < channel.noise[bin] { minimum.max(1e-12) } else { channel.noise[bin] * rise };
             }
-            let nn = ch.noise[k].max(1e-12);
-            let post = p / (over * nn);
-            let prev = ch.gain[k] * ch.gain[k] * p / nn;
-            let xi = alpha * prev + (1.0 - alpha) * (post - 1.0).max(0.0);
-            g[k] = xi / (1.0 + xi);
+            let noise_power = channel.noise[bin].max(1e-12);
+            let posterior = power / (threshold_power * noise_power);
+            let previous_estimate = channel.gain[bin] * channel.gain[bin] * power / noise_power;
+            let prior = alpha * previous_estimate + (1.0 - alpha) * (posterior - 1.0).max(0.0);
+            raw_gains[bin] = prior / (1.0 + prior);
         }
-        if s.learn {
-            ch.learn_n += 1;
+        if settings.learn {
+            channel.learn_count += 1;
         }
-        ch.frames = ch.frames.saturating_add(1);
+        channel.frames = channel.frames.saturating_add(1);
         // across three bins (fewer lone birdies), the floor, then the release
-        for k in 0..BINS {
-            let a = g[k.saturating_sub(1)];
-            let b = g[(k + 1).min(BINS - 1)];
-            let m = (0.25 * a + 0.5 * g[k] + 0.25 * b).max(floor).min(1.0);
-            let prev = ch.gain[k];
-            ch.gain[k] = if m >= prev { m } else { m + (prev - m) * fall };
+        for bin in 0..BINS {
+            let below = raw_gains[bin.saturating_sub(1)];
+            let above = raw_gains[(bin + 1).min(BINS - 1)];
+            let smoothed = (0.25 * below + 0.5 * raw_gains[bin] + 0.25 * above).max(floor).min(1.0);
+            let previous_gain = channel.gain[bin];
+            channel.gain[bin] = if smoothed >= previous_gain { smoothed } else { smoothed + (previous_gain - smoothed) * fall };
         }
-        for k in 0..BINS {
-            let gk = if s.nr && !s.learn { ch.gain[k] } else { 1.0 };
-            let p = ch.re[k] * ch.re[k] + ch.im[k] * ch.im[k];
-            pin += p;
-            pout += p * gk * gk;
-            ch.re[k] *= gk;
-            ch.im[k] *= gk;
-            if k > 0 && k < N / 2 {
-                ch.re[N - k] = ch.re[k];
-                ch.im[N - k] = -ch.im[k];
+        for bin in 0..BINS {
+            let bin_gain = if settings.noise_reduction && !settings.learn { channel.gain[bin] } else { 1.0 };
+            let power = channel.work_real[bin] * channel.work_real[bin] + channel.work_imaginary[bin] * channel.work_imaginary[bin];
+            power_in += power;
+            power_out += power * bin_gain * bin_gain;
+            channel.work_real[bin] *= bin_gain;
+            channel.work_imaginary[bin] *= bin_gain;
+            if bin > 0 && bin < FRAME_LENGTH / 2 {
+                channel.work_real[FRAME_LENGTH - bin] = channel.work_real[bin];
+                channel.work_imaginary[FRAME_LENGTH - bin] = -channel.work_imaginary[bin];
             }
         }
-        self.fft.run(&mut ch.re, &mut ch.im, true);
-        let scale = 0.5 / N as f32;
-        for i in 0..N {
-            ch.acc[i] += ch.re[i] * self.win[i] * scale;
+        self.fft.run(&mut channel.work_real, &mut channel.work_imaginary, true);
+        let scale = 0.5 / FRAME_LENGTH as f32;
+        for sample_index in 0..FRAME_LENGTH {
+            channel.accumulator[sample_index] += channel.work_real[sample_index] * self.window[sample_index] * scale;
         }
-        ch.out[..HOP].copy_from_slice(&ch.acc[..HOP]);
-        ch.acc.copy_within(HOP.., 0);
-        for v in &mut ch.acc[N - HOP..] {
-            *v = 0.0;
+        channel.output[..HOP].copy_from_slice(&channel.accumulator[..HOP]);
+        channel.accumulator.copy_within(HOP.., 0);
+        for sample in &mut channel.accumulator[FRAME_LENGTH - HOP..] {
+            *sample = 0.0;
         }
-        ch.inp.copy_within(HOP.., 0);
+        channel.input.copy_within(HOP.., 0);
         // the meters (channel 0 speaks for the module)
-        if c == 0 {
-            let r = if pin > 1e-12 && s.nr && !s.learn { -10.0 * (pout / pin).max(1e-6).log10() } else { 0.0 };
-            self.red_db = 0.7 * self.red_db + 0.3 * r;
-            let np: f32 = ch.noise.iter().sum::<f32>() / (N as f32 * N as f32 * 0.375);
-            self.noise_db = if np > 1e-14 { 10.0 * np.log10() } else { -120.0 };
+        if channel_index == 0 {
+            let reduction = if power_in > 1e-12 && settings.noise_reduction && !settings.learn { -10.0 * (power_out / power_in).max(1e-6).log10() } else { 0.0 };
+            self.reduction_decibels = 0.7 * self.reduction_decibels + 0.3 * reduction;
+            let noise_power_mean: f32 = channel.noise.iter().sum::<f32>() / (FRAME_LENGTH as f32 * FRAME_LENGTH as f32 * 0.375);
+            self.noise_decibels = if noise_power_mean > 1e-14 { 10.0 * noise_power_mean.log10() } else { -120.0 };
         }
     }
 
-    pub fn process(&mut self, chans: &mut [&mut [f32]]) {
-        if !self.s.insert {
-            self.red_db = 0.0;
+    pub fn process(&mut self, channels: &mut [&mut [f32]]) {
+        if !self.settings.insert {
+            self.reduction_decibels = 0.0;
             return;
         }
-        while self.chans.len() < chans.len() {
-            self.chans.push(Chan::new());
+        while self.channel_states.len() < channels.len() {
+            self.channel_states.push(ChannelState::new());
         }
         // the hum notches follow the mains
-        let want = (self.s.hum60, self.rate);
+        let want = (self.settings.hum60, self.rate);
         if self.hum_for != Some(want) {
-            let f0 = if self.s.hum60 { 60.0 } else { 50.0 };
-            for ch in &mut self.chans {
-                ch.notch = std::array::from_fn(|h| Notch::new(f0 * (h + 1) as f32, 12.0, self.rate));
+            let mains_hertz = if self.settings.hum60 { 60.0 } else { 50.0 };
+            for channel in &mut self.channel_states {
+                channel.notch = std::array::from_fn(|harmonic| Notch::new(mains_hertz * (harmonic + 1) as f32, 12.0, self.rate));
             }
             self.hum_for = Some(want);
         }
         // LEARN let go: the mean of what it heard is the profile
-        if self.was_learning && !self.s.learn {
-            for ch in &mut self.chans {
-                if ch.learn_n > 0 {
-                    for k in 0..BINS {
-                        ch.noise[k] = (ch.learn_sum[k] / ch.learn_n as f32).max(1e-12);
+        if self.was_learning && !self.settings.learn {
+            for channel in &mut self.channel_states {
+                if channel.learn_count > 0 {
+                    for bin in 0..BINS {
+                        channel.noise[bin] = (channel.learn_sum[bin] / channel.learn_count as f32).max(1e-12);
                     }
                 }
             }
         }
-        if self.s.learn && !self.was_learning {
-            for ch in &mut self.chans {
-                ch.learn_sum.iter_mut().for_each(|v| *v = 0.0);
-                ch.learn_n = 0;
+        if self.settings.learn && !self.was_learning {
+            for channel in &mut self.channel_states {
+                channel.learn_sum.iter_mut().for_each(|sum| *sum = 0.0);
+                channel.learn_count = 0;
             }
         }
-        self.was_learning = self.s.learn;
-        for (c, buf) in chans.iter_mut().enumerate() {
-            for x in buf.iter_mut() {
-                let mut v = *x;
-                if self.s.hum {
-                    for n in &mut self.chans[c].notch {
-                        v = n.run(v);
+        self.was_learning = self.settings.learn;
+        for (channel_index, block) in channels.iter_mut().enumerate() {
+            for sample in block.iter_mut() {
+                let mut filtered = *sample;
+                if self.settings.hum {
+                    for notch in &mut self.channel_states[channel_index].notch {
+                        filtered = notch.run(filtered);
                     }
                 }
-                let ch = &mut self.chans[c];
-                let r = ch.rover;
-                ch.inp[r] = v;
-                *x = ch.out[r - (N - HOP)];
-                ch.rover += 1;
-                if ch.rover >= N {
-                    ch.rover = N - HOP;
-                    self.frame(c);
+                let channel = &mut self.channel_states[channel_index];
+                let read_position = channel.rover;
+                channel.input[read_position] = filtered;
+                *sample = channel.output[read_position - (FRAME_LENGTH - HOP)];
+                channel.rover += 1;
+                if channel.rover >= FRAME_LENGTH {
+                    channel.rover = FRAME_LENGTH - HOP;
+                    self.frame(channel_index);
                 }
             }
         }
@@ -332,37 +332,37 @@ impl Dsp for Insert {
     rate_and_process!();
 
     fn settings(&self) -> Value {
-        let s = self.dsp.settings();
-        json!({"insert": s.insert, "nr": s.nr, "learn": s.learn, "adapt": s.adapt, "hum": s.hum, "hum60": s.hum60,
-               "reduction_db": s.reduction_db, "thld_db": s.thld_db, "smooth": s.smooth, "rls_ms": s.rls_ms})
+        let settings = self.dsp.settings();
+        json!({"insert": settings.insert, "nr": settings.noise_reduction, "learn": settings.learn, "adapt": settings.adapt, "hum": settings.hum, "hum60": settings.hum60,
+               "reduction_db": settings.reduction_decibels, "thld_db": settings.threshold_decibels, "smooth": settings.smooth, "rls_ms": settings.release_milliseconds})
     }
 
-    fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-        let mut s = self.dsp.settings();
-        for (k, v) in c {
-            match k.as_str() {
-                "insert" => s.insert = flag_setting(k, v)?,
-                "nr" => s.nr = flag_setting(k, v)?,
-                "learn" => s.learn = flag_setting(k, v)?,
-                "adapt" => s.adapt = flag_setting(k, v)?,
-                "hum" => s.hum = flag_setting(k, v)?,
-                "hum60" => s.hum60 = flag_setting(k, v)?,
-                "reduction_db" => s.reduction_db = number_setting(k, v, 0.0, 40.0)?,
-                "thld_db" => s.thld_db = number_setting(k, v, -10.0, 20.0)?,
-                "smooth" => s.smooth = number_setting(k, v, 0.0, 100.0)?,
-                "rls_ms" => s.rls_ms = number_setting(k, v, 10.0, 1000.0)?,
-                _ => return Err(format!("M466S has no control '{k}'")),
+    fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+        let mut settings = self.dsp.settings();
+        for (key, value) in changes {
+            match key.as_str() {
+                "insert" => settings.insert = flag_setting(key, value)?,
+                "nr" => settings.noise_reduction = flag_setting(key, value)?,
+                "learn" => settings.learn = flag_setting(key, value)?,
+                "adapt" => settings.adapt = flag_setting(key, value)?,
+                "hum" => settings.hum = flag_setting(key, value)?,
+                "hum60" => settings.hum60 = flag_setting(key, value)?,
+                "reduction_db" => settings.reduction_decibels = number_setting(key, value, 0.0, 40.0)?,
+                "thld_db" => settings.threshold_decibels = number_setting(key, value, -10.0, 20.0)?,
+                "smooth" => settings.smooth = number_setting(key, value, 0.0, 100.0)?,
+                "rls_ms" => settings.release_milliseconds = number_setting(key, value, 10.0, 1000.0)?,
+                _ => return Err(format!("M466S has no control '{key}'")),
             }
         }
-        self.dsp.set(s);
+        self.dsp.set(settings);
         Ok(())
     }
 
     fn meters(&self) -> Value {
-        let d = &self.dsp;
-        let on = d.s.insert && d.s.nr;
-        json!({"red_db": (d.red_db * 10.0).round() / 10.0, "nr_led": on && d.red_db > 3.0, "led6": on && d.red_db > 6.0, "led12": on && d.red_db > 12.0,
-               "noise_dbfs": (d.noise_db * 10.0).round() / 10.0, "learning": d.s.learn})
+        let module = &self.dsp;
+        let on = module.settings.insert && module.settings.noise_reduction;
+        json!({"red_db": (module.reduction_decibels * 10.0).round() / 10.0, "nr_led": on && module.reduction_decibels > 3.0, "led6": on && module.reduction_decibels > 6.0, "led12": on && module.reduction_decibels > 12.0,
+               "noise_dbfs": (module.noise_decibels * 10.0).round() / 10.0, "learning": module.settings.learn})
     }
 }
 
@@ -370,73 +370,73 @@ impl Dsp for Insert {
 mod tests {
     use super::*;
 
-    fn noise(n: usize, a: f32, seed: &mut u32) -> Vec<f32> {
-        (0..n)
+    fn noise(sample_count: usize, amplitude: f32, seed: &mut u32) -> Vec<f32> {
+        (0..sample_count)
             .map(|_| {
                 *seed ^= *seed << 13;
                 *seed ^= *seed >> 17;
                 *seed ^= *seed << 5;
-                a * ((*seed as f32 / u32::MAX as f32) * 2.0 - 1.0)
+                amplitude * ((*seed as f32 / u32::MAX as f32) * 2.0 - 1.0)
             })
             .collect()
     }
-    fn rms(v: &[f32]) -> f32 {
-        (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt()
+    fn rms(samples: &[f32]) -> f32 {
+        (samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32).sqrt()
     }
 
     #[test]
-    fn unity_with_nr_out() {
-        let mut d = M466S::new(48000.0);
-        d.set(Settings { nr: false, ..Settings::default() });
-        let x: Vec<f32> = (0..9600).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
-        let mut y = x.clone();
-        d.process(&mut [&mut y[..]]);
-        // N samples late, otherwise the same
-        let lag = N;
-        let err = (lag..9600).map(|i| (y[i] - x[i - lag]).abs()).fold(0.0, f32::max);
-        assert!(err < 1e-3, "perfect reconstruction: {err}");
+    fn unity_with_noise_reduction_out() {
+        let mut reducer = M466S::new(48000.0);
+        reducer.set(Settings { noise_reduction: false, ..Settings::default() });
+        let dry: Vec<f32> = (0..9600).map(|sample_index| (sample_index as f32 * 0.05).sin() * 0.5).collect();
+        let mut processed = dry.clone();
+        reducer.process(&mut [&mut processed[..]]);
+        // FRAME_LENGTH samples late, otherwise the same
+        let lag = FRAME_LENGTH;
+        let error = (lag..9600).map(|sample_index| (processed[sample_index] - dry[sample_index - lag]).abs()).fold(0.0, f32::max);
+        assert!(error < 1e-3, "perfect reconstruction: {error}");
     }
 
     #[test]
     fn hiss_comes_down_a_tone_stays() {
         let mut seed = 1u32;
-        let mut d = M466S::new(48000.0);
-        d.set(Settings { reduction_db: 20.0, ..Settings::default() });
+        let mut reducer = M466S::new(48000.0);
+        reducer.set(Settings { reduction_decibels: 20.0, ..Settings::default() });
         // five seconds of hiss: ADAPT finds it
-        let mut h = noise(240000, 0.05, &mut seed);
-        d.process(&mut [&mut h[..]]);
-        let tail = &h[200000..];
+        let mut hiss = noise(240000, 0.05, &mut seed);
+        reducer.process(&mut [&mut hiss[..]]);
+        let tail = &hiss[200000..];
         let down = 20.0 * (rms(tail) / (0.05 / 3f32.sqrt())).log10();
         assert!(down < -10.0, "the hiss comes down: {down} dB");
-        assert!(d.red_db > 6.0, "REDUCTION shows it: {}", d.red_db);
+        assert!(reducer.reduction_decibels > 6.0, "REDUCTION shows it: {}", reducer.reduction_decibels);
         // a tone over the hiss keeps its level
-        let mut x: Vec<f32> = noise(48000, 0.05, &mut seed).iter().enumerate().map(|(i, n)| n + 0.3 * (2.0 * std::f32::consts::PI * 1000.0 * i as f32 / 48000.0).sin()).collect();
-        d.process(&mut [&mut x[..]]);
-        let kept = 20.0 * (rms(&x[24000..]) / (0.3 / 2f32.sqrt())).log10();
+        let mut signal: Vec<f32> = noise(48000, 0.05, &mut seed).iter().enumerate().map(|(sample_index, hiss_sample)| hiss_sample + 0.3 * (2.0 * std::f32::consts::PI * 1000.0 * sample_index as f32 / 48000.0).sin()).collect();
+        reducer.process(&mut [&mut signal[..]]);
+        let kept = 20.0 * (rms(&signal[24000..]) / (0.3 / 2f32.sqrt())).log10();
         assert!(kept.abs() < 1.5, "the tone stays: {kept} dB");
     }
 
     #[test]
     fn learn_then_reduce() {
         let mut seed = 7u32;
-        let mut d = M466S::new(48000.0);
-        d.set(Settings { learn: true, adapt: false, ..Settings::default() });
-        let mut h = noise(48000, 0.05, &mut seed);
-        d.process(&mut [&mut h[..]]);
-        assert!(rms(&h[9600..]) > 0.02, "while learning, nothing is taken away");
-        d.set(Settings { learn: false, adapt: false, reduction_db: 12.0, ..Settings::default() });
-        let mut h = noise(96000, 0.05, &mut seed);
-        d.process(&mut [&mut h[..]]);
-        let down = 20.0 * (rms(&h[48000..]) / (0.05 / 3f32.sqrt())).log10();
+        let mut reducer = M466S::new(48000.0);
+        reducer.set(Settings { learn: true, adapt: false, ..Settings::default() });
+        let mut hiss = noise(48000, 0.05, &mut seed);
+        reducer.process(&mut [&mut hiss[..]]);
+        assert!(rms(&hiss[9600..]) > 0.02, "while learning, nothing is taken away");
+        reducer.set(Settings { learn: false, adapt: false, reduction_decibels: 12.0, ..Settings::default() });
+        let mut hiss = noise(96000, 0.05, &mut seed);
+        reducer.process(&mut [&mut hiss[..]]);
+        let down = 20.0 * (rms(&hiss[48000..]) / (0.05 / 3f32.sqrt())).log10();
         assert!(down < -8.0 && down > -13.0, "down by about REDUCTION, no more: {down} dB");
     }
 
     #[test]
     fn hum_notches() {
-        let mut d = M466S::new(48000.0);
-        d.set(Settings { nr: false, hum: true, hum60: true, ..Settings::default() });
-        let mut x: Vec<f32> = (0..96000).map(|i| 0.3 * (2.0 * std::f32::consts::PI * 60.0 * i as f32 / 48000.0).sin()).collect();
-        d.process(&mut [&mut x[..]]);
-        assert!(rms(&x[48000..]) < 0.01, "60 Hz gone: {}", rms(&x[48000..]));
+        let mut reducer = M466S::new(48000.0);
+        reducer.set(Settings { noise_reduction: false, hum: true, hum60: true, ..Settings::default() });
+        let mut signal: Vec<f32> = (0..96000).map(|sample_index| 0.3 * (2.0 * std::f32::consts::PI * 60.0 * sample_index as f32 / 48000.0).sin()).collect();
+        reducer.process(&mut [&mut signal[..]]);
+        assert!(rms(&signal[48000..]) < 0.01, "60 Hz gone: {}", rms(&signal[48000..]));
     }
 }

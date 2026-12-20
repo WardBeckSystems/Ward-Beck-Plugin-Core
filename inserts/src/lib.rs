@@ -86,7 +86,7 @@ pub const MODULES: &[ModuleDefinition] = &[
     ModuleDefinition { id: "M423", name: "Long Delay", year: 2026, category: "DELAY", make: || Box::new(repository_modules::M423(wbs_m423::LongDelay::new())) },
     ModuleDefinition { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M464V(wbs_variable_filter::M464V::new())) },
     ModuleDefinition { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::EchoCanceller::new()) },
-    ModuleDefinition { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
+    ModuleDefinition { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::CrosstalkCanceller::new()) },
     ModuleDefinition { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repository_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
     ModuleDefinition { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M417(wbs_ambient_compensator::M417::new())) },
     ModuleDefinition { id: "M406L", name: "Leveler", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M406L(wbs_leveler::M406L::new())) },
