@@ -2834,7 +2834,7 @@ version = "1.0.0"
 [[package]]
 name = "wbs-generators"
 version = "1.0.0"
-source = "git+https://github.com/WardBeckSystems/Ward-Beck-Generators#1fc184376dd6c215a986eed3a00d4ab52ed0f95a"
+source = "git+https://github.com/WardBeckSystems/Ward-Beck-Generators#1d8f53c296c95dd4ff45f1fe09bb11a5e4d59ed6"
 
 [[package]]
 name = "wbs-graphic-eq"
