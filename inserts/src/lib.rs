@@ -77,9 +77,9 @@ pub const MODULES: &[ModuleDefinition] = &[
     ModuleDefinition { id: "M466", name: "Compressor - Limiter", year: 1976, category: "DYNAMICS", make: || Box::new(m466::Insert::default()) },
     ModuleDefinition { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
     ModuleDefinition { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
-    ModuleDefinition { id: "M466L", name: "Limiter", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::L)) },
-    ModuleDefinition { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::D)) },
-    ModuleDefinition { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::C)) },
+    ModuleDefinition { id: "M466L", name: "Limiter", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::Limiter)) },
+    ModuleDefinition { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::DeEsser)) },
+    ModuleDefinition { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::Compressor)) },
     ModuleDefinition { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
     ModuleDefinition { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M425(wbs_m425::Trim::new())) },
     ModuleDefinition { id: "M468S", name: "Channel Shuffler", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M468S(wbs_m468s::Shuffler::new())) },
@@ -574,7 +574,7 @@ mod m406b {
         fn meters(&self) -> Value {
             let meters = self.dsp.meters;
             // "vu": what the M406M meter beside it reads, as its VU (Volume Unit) / gain reduction key says: the output (0 VU = −20 decibels relative to full scale),
-            // or the gain reduction (0 = none, down the scale as it compresses); "comp": compressing 1 decibels or more
+            // or the gain reduction (0 = none, down the scale as it compresses); "comp": compressing 1 decibel or more
             let needle = if self.dsp.settings().meter_vu { meters.out_dbfs + 20.0 } else { -meters.gr_db };
             json!({"gr_db": meters.gr_db, "lamp": meters.lamp, "out_dbfs": meters.out_dbfs, "vu": needle, "comp": meters.lamp && meters.gr_db >= 1.0})
         }
