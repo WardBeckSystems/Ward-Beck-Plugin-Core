@@ -433,7 +433,7 @@ mod tests {
         let microphone: Vec<f32> = (0..far.len()).map(|sample_index| echo[sample_index] + if sample_index >= 48000 * 3 { near[sample_index] } else { 0.0 }).collect();
         let out = run(&mut canceller, &microphone, &far);
         let length = out.len();
-        // the last second: the output ≈ the talker (within 1 decibels), the echo gone
+        // the last second: the output ≈ the talker (within 1 decibel), the echo gone
         let talker = &near[length - 48000 - BLOCK_LENGTH..length - BLOCK_LENGTH];
         let residual: Vec<f32> = out[length - 48000..].iter().zip(talker).map(|(output_sample, talker_sample)| output_sample - talker_sample).collect();
         let signal_to_noise_decibels = 10.0 * (power(talker) / power(&residual)).log10();

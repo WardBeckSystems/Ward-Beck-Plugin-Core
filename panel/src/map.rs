@@ -5,7 +5,7 @@
 //! Opt-in. With `WBS_PANEL_MAP=<file.json>` in the environment, every `Face` call of one settled frame (the
 //! `FRAME`th) is noted: its kind (panel, knob, push, lever, led, text, vu), its parameter name or legend, the
 //! value shown, and its rectangle in egui points (the editor window's own coordinates). The next frame writes
-//! them to the file as JSON once and recording stops. Unset, each call costs one load of a `OnceLock` and a
+//! them to the file as JSON (JavaScript Object Notation) once and recording stops. Unset, each call costs one load of a `OnceLock` and a
 //! branch; nothing is drawn differently either way.
 
 use crate::egui::{Context, Rect};
@@ -19,7 +19,7 @@ struct Map {
     path: PathBuf,
     entries: Vec<String>,
     pass: u64,
-    ppp: f32,
+    pixels_per_point: f32,
     done: bool,
 }
 
@@ -27,7 +27,7 @@ static MAP: OnceLock<Option<Mutex<Map>>> = OnceLock::new();
 
 fn map() -> Option<&'static Mutex<Map>> {
     MAP.get_or_init(|| {
-        std::env::var_os("WBS_PANEL_MAP").map(|p| Mutex::new(Map { path: p.into(), entries: Vec::new(), pass: 0, ppp: 1.0, done: false }))
+        std::env::var_os("WBS_PANEL_MAP").map(|variable| Mutex::new(Map { path: variable.into(), entries: Vec::new(), pass: 0, pixels_per_point: 1.0, done: false }))
     })
     .as_ref()
 }
@@ -39,18 +39,18 @@ pub(crate) fn on() -> bool {
 }
 
 /// Notes one drawn thing of the current frame.
-pub(crate) fn note(ctx: &Context, kind: &str, name: &str, value: &str, r: Rect) {
-    let Some(m) = map() else { return };
-    let Ok(mut m) = m.lock() else { return };
-    if let Some(body) = m.step(ctx.cumulative_pass_nr(), ctx.pixels_per_point(), kind, name, value, r) {
-        let _ = std::fs::write(&m.path, body);
+pub(crate) fn note(context: &Context, kind: &str, name: &str, value: &str, rectangle: Rect) {
+    let Some(map_state) = map() else { return };
+    let Ok(mut map_state) = map_state.lock() else { return };
+    if let Some(body) = map_state.step(context.cumulative_pass_nr(), context.pixels_per_point(), kind, name, value, rectangle) {
+        let _ = std::fs::write(&map_state.path, body);
     }
 }
 
 impl Map {
     /// One note in pass `pass`: kept when it is the recorded frame; the first note after it returns the JSON to
     /// write (once).
-    fn step(&mut self, pass: u64, ppp: f32, kind: &str, name: &str, value: &str, r: Rect) -> Option<String> {
+    fn step(&mut self, pass: u64, pixels_per_point: f32, kind: &str, name: &str, value: &str, rectangle: Rect) -> Option<String> {
         if self.done {
             return None;
         }
@@ -59,22 +59,22 @@ impl Map {
             return Some(format!(
                 "{{\n  \"frame\": {},\n  \"pixels_per_point\": {},\n  \"items\": [\n    {}\n  ]\n}}\n",
                 self.pass,
-                self.ppp,
+                self.pixels_per_point,
                 self.entries.join(",\n    ")
             ));
         }
         if pass == FRAME {
             self.pass = pass;
-            self.ppp = ppp;
+            self.pixels_per_point = pixels_per_point;
             self.entries.push(format!(
                 "{{\"kind\": {}, \"name\": {}, \"value\": {}, \"x\": {:.1}, \"y\": {:.1}, \"w\": {:.1}, \"h\": {:.1}}}",
                 json(kind),
                 json(name),
                 json(value),
-                r.left(),
-                r.top(),
-                r.width(),
-                r.height()
+                rectangle.left(),
+                rectangle.top(),
+                rectangle.width(),
+                rectangle.height()
             ));
         }
         None
@@ -82,20 +82,20 @@ impl Map {
 }
 
 /// A JSON string literal.
-pub(crate) fn json(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 2);
-    o.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => o.push_str("\\\""),
-            '\\' => o.push_str("\\\\"),
-            '\n' => o.push_str("\\n"),
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            c => o.push(c),
+pub(crate) fn json(text: &str) -> String {
+    let mut literal = String::with_capacity(text.len() + 2);
+    literal.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => literal.push_str("\\\""),
+            '\\' => literal.push_str("\\\\"),
+            '\n' => literal.push_str("\\n"),
+            character if (character as u32) < 0x20 => literal.push_str(&format!("\\u{:04x}", character as u32)),
+            character => literal.push(character),
         }
     }
-    o.push('"');
-    o
+    literal.push('"');
+    literal
 }
 
 #[cfg(test)]
@@ -119,17 +119,17 @@ mod tests {
 
     #[test]
     fn writes_one_frame_once() {
-        let mut m = Map { path: PathBuf::new(), entries: Vec::new(), pass: 0, ppp: 1.0, done: false };
-        let r = Rect::from_min_size(crate::egui::pos2(10.0, 20.0), crate::egui::vec2(30.0, 40.0));
+        let mut map_state = Map { path: PathBuf::new(), entries: Vec::new(), pass: 0, pixels_per_point: 1.0, done: false };
+        let rectangle = Rect::from_min_size(crate::egui::pos2(10.0, 20.0), crate::egui::vec2(30.0, 40.0));
         for pass in 0..FRAME {
-            assert!(m.step(pass, 1.0, "knob", "SENS", "0 dB", r).is_none());
+            assert!(map_state.step(pass, 1.0, "knob", "SENS", "0 dB", rectangle).is_none());
         }
-        assert!(m.step(FRAME, 2.0, "knob", "SENS", "0 dB", r).is_none());
-        assert!(m.step(FRAME, 2.0, "led", "LIMIT 6", "off", r).is_none());
-        let body = m.step(FRAME + 1, 2.0, "knob", "SENS", "0 dB", r).expect("written after the frame");
+        assert!(map_state.step(FRAME, 2.0, "knob", "SENS", "0 dB", rectangle).is_none());
+        assert!(map_state.step(FRAME, 2.0, "led", "LIMIT 6", "off", rectangle).is_none());
+        let body = map_state.step(FRAME + 1, 2.0, "knob", "SENS", "0 dB", rectangle).expect("written after the frame");
         assert!(body.contains("\"pixels_per_point\": 2"));
         assert!(body.contains("{\"kind\": \"knob\", \"name\": \"SENS\", \"value\": \"0 dB\", \"x\": 10.0, \"y\": 20.0, \"w\": 30.0, \"h\": 40.0}"));
         assert!(body.contains("\"LIMIT 6\""));
-        assert!(m.step(FRAME + 2, 2.0, "knob", "SENS", "0 dB", r).is_none(), "only once");
+        assert!(map_state.step(FRAME + 2, 2.0, "knob", "SENS", "0 dB", rectangle).is_none(), "only once");
     }
 }

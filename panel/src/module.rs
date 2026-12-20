@@ -634,9 +634,9 @@ impl Rack {
         let strip = Rect::from_min_size(top, Vec2::new(geometry.pixels(MODULE_WIDTH * module_count), geometry.pixels(RAIL)));
         linear_rectangle(painter, strip, &[(0.0, colour_of(0x0c0d0f)), (0.2, colour_of(0x1b1e21)), (1.0, colour_of(0x111315))], false);
         let logo_width = geometry.pixels(46.0);
-        let logo_scale = logo_width / logo::W;
-        let logo_corner = Pos2::new(strip.right() - geometry.pixels(8.0) - logo_width, strip.center().y - logo::H * logo_scale / 2.0);
-        let area = Rect::from_min_size(logo_corner, Vec2::new(logo_width, logo::H * logo_scale));
+        let logo_scale = logo_width / logo::WIDTH;
+        let logo_corner = Pos2::new(strip.right() - geometry.pixels(8.0) - logo_width, strip.center().y - logo::HEIGHT * logo_scale / 2.0);
+        let area = Rect::from_min_size(logo_corner, Vec2::new(logo_width, logo::HEIGHT * logo_scale));
         let context = painter.ctx();
         let (pointer_position, clicked) = context.input(|input| (input.pointer.hover_pos(), input.pointer.primary_clicked()));
         let hot = pointer_position.is_some_and(|point| area.expand(geometry.pixels(2.0)).contains(point));
