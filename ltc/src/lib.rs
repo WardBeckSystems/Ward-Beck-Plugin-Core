@@ -154,6 +154,8 @@ pub struct LtcGen {
     /// the computer's zone, seconds, read again about once a second
     local: i64,
     to_local: u32,
+    /// the check-in with the local Audio Tap (None until the host first activates the plug-in)
+    check_in: Option<wbs_panel::CheckIn>,
 }
 
 impl Default for LtcGen {
@@ -169,6 +171,7 @@ impl Default for LtcGen {
             scratch: Vec::new(),
             local: 0,
             to_local: 0,
+            check_in: None,
         }
     }
 }
@@ -210,7 +213,12 @@ impl Plugin for LtcGen {
         editor::create(self.params.clone(), self.shared.clone())
     }
 
-    fn initialize(&mut self, _l: &AudioIOLayout, config: &BufferConfig, _c: &mut impl InitContext<Self>) -> bool {
+    fn initialize(&mut self, _l: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
+        // the check-in with the local Audio Tap, once for each instance (user, 2026-12-19: plug-ins running in a DAW
+        // (Digital Audio Workstation) "check in" with the local Audio Tap, so the XTM's M5212 DOWNLOADS can list them)
+        if self.check_in.is_none() {
+            self.check_in = Some(wbs_panel::CheckIn::start("LTC", "Generator", wbs_panel::format_of(context.plugin_api()), Self::VERSION));
+        }
         self.sr = config.sample_rate.round().max(1.0) as u32;
         self.rate_i = (self.params.rate.value().max(0) as usize).min(RATES.len() - 1);
         self.ltc = Ltc::new(RATES[self.rate_i], self.sr);

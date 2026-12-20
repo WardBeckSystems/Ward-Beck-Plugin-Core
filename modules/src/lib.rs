@@ -281,10 +281,11 @@ const KEYED_LAYOUTS: &[AudioIOLayout] = &[
 /// Makes plugin `$ty` of module `$id`. Why: each module is its own plugin (its name, ids and layouts are constants).
 macro_rules! module_plugin {
     ($ty:ident, $id:literal, $clap:literal, $name:literal, $keyed:expr, $what:literal, [$($cf:expr),*], [$($vf:expr),*]) => {
-        pub struct $ty(Core);
+        /// The module's processing core and its check-in with the Audio Tap (None until the host first activates it).
+        pub struct $ty(Core, Option<wbs_panel::CheckIn>);
         impl Default for $ty {
             fn default() -> Self {
-                $ty(Core::new($id, $keyed))
+                $ty(Core::new($id, $keyed), None)
             }
         }
         impl Plugin for $ty {
@@ -303,7 +304,12 @@ macro_rules! module_plugin {
             fn editor(&mut self, _e: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
                 editor::create(self.0.params.clone(), self.0.shared.clone())
             }
-            fn initialize(&mut self, _l: &AudioIOLayout, config: &BufferConfig, _c: &mut impl InitContext<Self>) -> bool {
+            fn initialize(&mut self, _l: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
+                // the check-in with the local Audio Tap, once for each instance (user, 2026-12-19: plug-ins running in a DAW
+                // (Digital Audio Workstation) "check in" with the local Audio Tap, so the XTM's M5212 DOWNLOADS lists them)
+                if self.1.is_none() {
+                    self.1 = Some(wbs_panel::CheckIn::start($id, $name, wbs_panel::format_of(context.plugin_api()), Self::VERSION));
+                }
                 self.0.initialize(config)
             }
             fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {

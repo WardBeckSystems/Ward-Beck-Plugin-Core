@@ -10,11 +10,13 @@
 //! the module stands upright as it does in the console: the WBS badge at the top, the lettering level.
 //! Everything is drawn with egui shapes (no images), so it is sharp at any size.
 
+pub mod check_in;
 mod logo;
 mod map;
 pub mod module;
 
-pub use module::{robertson, setup, Bind, FaceDef, Rack, Wiring};
+pub use check_in::{format_of, CheckIn};
+pub use module::{robertson, setup, Bind, FaceDefinition, Rack, Wiring};
 
 pub use nih_plug_egui;
 pub use nih_plug_egui::egui;

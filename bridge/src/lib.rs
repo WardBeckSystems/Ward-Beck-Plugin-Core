@@ -90,6 +90,8 @@ pub struct BridgePlugin {
     rate: f32,
     latency: u32,
     scratch: Vec<f32>,
+    /// the check-in with the local Audio Tap (None until the host first activates the plug-in)
+    check_in: Option<wbs_panel::CheckIn>,
 }
 
 impl Default for BridgePlugin {
@@ -102,6 +104,7 @@ impl Default for BridgePlugin {
             rate: 48000.0,
             latency: 0,
             scratch: Vec::new(),
+            check_in: None,
         }
     }
 }
@@ -270,7 +273,12 @@ impl Plugin for BridgePlugin {
         editor::create(self.params.clone(), self.shared.clone())
     }
 
-    fn initialize(&mut self, layout: &AudioIOLayout, config: &BufferConfig, _context: &mut impl InitContext<Self>) -> bool {
+    fn initialize(&mut self, layout: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
+        // the check-in with the local Audio Tap, once for each instance (user, 2026-12-19: plug-ins running in a DAW
+        // (Digital Audio Workstation) "check in" with the local Audio Tap, so the XTM's M5212 DOWNLOADS can list them)
+        if self.check_in.is_none() {
+            self.check_in = Some(wbs_panel::CheckIn::start("MXL", "Bridge", wbs_panel::format_of(context.plugin_api()), Self::VERSION));
+        }
         self.rate = config.sample_rate;
         self.shared.host_rate.store(config.sample_rate.to_bits(), Ordering::Relaxed);
         let ch = layout.main_output_channels.map(|c| c.get() as usize).unwrap_or(2);
