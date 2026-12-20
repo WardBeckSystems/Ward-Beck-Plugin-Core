@@ -1,128 +1,157 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! Crosstalk cancellation (XTC), the library under the M705C: the geometry, the head shadow, and Colin Fahy's
-//! crosstalk_cancellation (2016, MIT, kept unchanged in `inserts/reference/crosstalk_cancellation/`) rewritten in Rust,
-//! step for step, for files (user, 2026-12-12: "if we can find a rust library or rewrite the python"; no XTC crate
-//! was found, so this is the rewrite). The live insert is `ctc.rs`; the notes (both XTCs, worked numbers,
-//! references) are `inserts/reference/XTC.md`.
+//! Crosstalk cancellation (XTC (crosstalk cancellation)), the library under the M705C: the geometry, the head
+//! shadow, and Colin Fahy's crosstalk_cancellation (2016, MIT (Massachusetts Institute of Technology) licence, kept
+//! unchanged in `inserts/reference/crosstalk_cancellation/`) rewritten in Rust, step for step, for files (user,
+//! 2026-12-12: "if we can find a rust library or rewrite the python"; no XTC crate was found, so this is the
+//! rewrite). The live insert is `ctc.rs`; the notes (both XTCs, worked numbers, references) are
+//! `inserts/reference/XTC.md`.
 //!
 //! What the Python does, and so `cancel_file`:
 //!
 //! 1. `compute_geometry`: S = half the speaker spacing, L = the listener's distance from the speakers' midpoint,
 //!    r = head radius. d1 = √(L² + (S − r)²) near ear; θ = acos(S / √(L² + S²)); Δd = r(π − 2θ) round the head;
 //!    d2 = d1 + Δd far ear; the azimuth atan(S / L) sets the head shadow.
-//! 2. `cancel_crosstalk`: delay Δd / 343.2 s, attenuation d1 / d2, the reference = the channel's peak.
+//! 2. `cancel_crosstalk`: delay Δd / 343.2 seconds, attenuation d1 / d2, the reference = the channel's peak.
 //! 3. `recursive_cancel`: invert, `fractional_delay`, `filtfilt` the head shadow, attenuate; again on that, until a
-//!    copy's peak is under −70 dB of the reference (that last copy is dropped: the generator `return`s it). Copies
-//!    0, 2, 4 … go to the far ear's channel, 1, 3, 5 … to the near one.
+//!    copy's peak is under −70 decibels of the reference (that last copy is dropped: the generator `return`s it).
+//!    Copies 0, 2, 4 … go to the far ear's channel, 1, 3, 5 … to the near one.
 //! 4. `process_file`: each channel = itself + its own near copies + the other channel's far copies, zero-padded to
 //!    the longest, then the whole file normalised (peak + 0.00003).
 //!
 //! Kept as the Python has them, on purpose (so the output matches): `fractional_delay` pads round(i) zeros then
 //! convolves with [f, i − f] (not [f, 1 − f]) and puts the peak back where it was; `filtfilt` runs the shelf
 //! forward and back (zero phase, the shelf squared), scipy's odd padding of 3 × 2 samples and steady-state start.
-//! Not kept: the Python resamples to 44.1 kHz first; here the file's own rate is used (the geometry is in seconds).
+//! Not kept: the Python resamples to 44.1 kilohertz first; here the file's own rate is used (the geometry is in
+//! seconds).
 
 use std::f64::consts::PI;
 
-/// The speed of sound the Python uses, m/s.
-pub const C: f64 = 343.2;
-/// `recursive_cancel`'s stop: a copy's peak under this, dB from the channel's peak.
-pub const THRESHOLD_DB: f64 = -70.0;
+/// The speed of sound the Python uses, metres a second.
+pub const SPEED_OF_SOUND: f64 = 343.2;
+/// `recursive_cancel`'s stop: a copy's peak under this, decibels from the channel's peak.
+pub const THRESHOLD_DECIBELS: f64 = -70.0;
 
 /// Where the speakers and the listener are, metres (the Python's -s, -l, -e).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Geometry {
     /// between the two speakers (-s, `spkr_to_spkr`)
-    pub spkr_m: f64,
+    pub speaker_spacing_metres: f64,
     /// from the speakers' midpoint to the head (-l, `lstnr_to_spkr`)
-    pub dist_m: f64,
+    pub listener_distance_metres: f64,
     /// ear to ear, the head's diameter (-e, `ear_to_ear`)
-    pub head_m: f64,
+    pub head_diameter_metres: f64,
 }
 
 impl Geometry {
-    /// The Python's defaults: laptop speakers a foot apart, 22 in away, a 21.5 cm head.
-    pub const PYTHON: Geometry = Geometry { spkr_m: 0.3048, dist_m: 0.5588, head_m: 0.215 };
+    /// The Python's defaults: laptop speakers a foot apart, 22 inches away, a 21.5 centimetre head.
+    pub const PYTHON: Geometry =
+        Geometry { speaker_spacing_metres: 0.3048, listener_distance_metres: 0.5588, head_diameter_metres: 0.215 };
 }
 
 /// What the geometry gives (`compute_geometry` and `cancel_crosstalk`'s first lines).
 #[derive(Clone, Copy, Debug)]
 pub struct Paths {
-    /// speaker to the near ear, m
-    pub d1: f64,
-    /// speaker to the far ear, m
-    pub d2: f64,
-    /// the azimuth to the speaker, rad (the head shadow's angle)
+    /// speaker to the near ear, metres (the Python's d1)
+    pub near_ear_metres: f64,
+    /// speaker to the far ear, metres (the Python's d2)
+    pub far_ear_metres: f64,
+    /// the azimuth to the speaker, radians (the head shadow's angle)
     pub azimuth: f64,
 }
 
 impl Paths {
-    /// Δd, the extra path round the head, m
-    pub fn delta_d(&self) -> f64 {
-        self.d2 - self.d1
+    /// Δd, the extra path round the head, metres
+    pub fn path_difference(&self) -> f64 {
+        self.far_ear_metres - self.near_ear_metres
     }
-    /// the crosstalk's delay, s
-    pub fn delay_s(&self) -> f64 {
-        self.delta_d().abs() / C
+    /// the crosstalk's delay, seconds
+    pub fn delay_seconds(&self) -> f64 {
+        self.path_difference().abs() / SPEED_OF_SOUND
     }
     /// the crosstalk's level (inverse distance), as a gain
     pub fn attenuation(&self) -> f64 {
-        self.d1 / self.d2
+        self.near_ear_metres / self.far_ear_metres
     }
 }
 
 /// The Python's `compute_geometry`.
-pub fn geometry(g: Geometry) -> Paths {
-    let s = g.spkr_m / 2.0;
-    let l = g.dist_m;
-    let r = g.head_m / 2.0;
-    let theta = (s / (l * l + s * s).sqrt()).acos();
-    let delta_d = r * (PI - 2.0 * theta);
-    let d1 = (l * l + (s - r) * (s - r)).sqrt();
-    Paths { d1, d2: d1 + delta_d, azimuth: (s / l).atan() }
+pub fn geometry(placement: Geometry) -> Paths {
+    let half_spacing = placement.speaker_spacing_metres / 2.0;
+    let listener_distance = placement.listener_distance_metres;
+    let head_radius = placement.head_diameter_metres / 2.0;
+    let theta = (half_spacing / (listener_distance * listener_distance + half_spacing * half_spacing).sqrt()).acos();
+    let path_difference = head_radius * (PI - 2.0 * theta);
+    let near_ear_metres = (listener_distance * listener_distance
+        + (half_spacing - head_radius) * (half_spacing - head_radius))
+        .sqrt();
+    Paths {
+        near_ear_metres,
+        far_ear_metres: near_ear_metres + path_difference,
+        azimuth: (half_spacing / listener_distance).atan(),
+    }
 }
 
-/// The Python's `headshadow_filter_coefficients` (Zölzer, DAFX 2011, pp. 155-157): a one-pole shelf, 1 at DC and
-/// alpha at the top. Returns (b0, b1, a1) for y = b0 x + b1 x₋₁ − a1 y₋₁.
-pub fn headshadow(azimuth: f64, r: f64, sr: f64) -> (f64, f64, f64) {
+/// The Python's `headshadow_filter_coefficients` (Zölzer, DAFX (Digital Audio Effects) 2011, pages 155-157): a
+/// one-pole shelf, 1 at direct current and alpha at the top. Returns (input gain, previous input gain, previous
+/// output gain) for output = input gain × input + previous input gain × previous input − previous output gain ×
+/// previous output (the textbook's b0, b1, a1).
+pub fn head_shadow(azimuth: f64, head_radius: f64, sample_rate: f64) -> (f64, f64, f64) {
     let theta = azimuth + PI / 2.0;
-    let (theta0, alpha_min) = (2.618, 0.5);
-    let w0 = C / r;
-    let alpha = 1.0 + alpha_min / 2.0 + (1.0 - alpha_min / 2.0) * (theta * PI / theta0).cos();
-    let k = w0 / sr;
-    ((alpha + k) / (1.0 + k), (-alpha + k) / (1.0 + k), -(1.0 - k) / (1.0 + k))
+    let (theta_at_minimum, alpha_minimum) = (2.618, 0.5);
+    let corner_angular_frequency = SPEED_OF_SOUND / head_radius;
+    let alpha = 1.0
+        + alpha_minimum / 2.0
+        + (1.0 - alpha_minimum / 2.0) * (theta * PI / theta_at_minimum).cos();
+    let frequency_ratio = corner_angular_frequency / sample_rate;
+    (
+        (alpha + frequency_ratio) / (1.0 + frequency_ratio),
+        (-alpha + frequency_ratio) / (1.0 + frequency_ratio),
+        -(1.0 - frequency_ratio) / (1.0 + frequency_ratio),
+    )
 }
 
 /// Spatial Intercom's per-user XTC settings (`XTCSettings`, Admin › Users › user › XTC), centimetres. It sends them
-/// to its C++ `advanced_binaural_decoder` (`remote.set('xtc', …)`); that DSP is not public, so what it does with them
-/// is not known. The three distances are exactly the Python's three, so the M705C takes them as they are (see
-/// `to_geometry`).
+/// to its C++ `advanced_binaural_decoder` (`remote.set('xtc', …)`); that DSP (digital signal processing) is not
+/// public, so what it does with them is not known. The three distances are exactly the Python's three, so the
+/// M705C takes them as they are (see `to_geometry`). Spatial Intercom's own key for each field is in brackets.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct SpatialIntercom {
-    /// XTC on the binaural decoder's output (Enable for Binaural)
-    pub enabled_bin: bool,
-    /// XTC on the stereo "ref" bus, stereo sources that skip the binaural rendering (Enable for Stereo)
-    pub enabled_st: bool,
-    /// between the two speakers, cm
-    pub dist_spk: f64,
-    /// ear to ear, cm
-    pub dist_ears: f64,
-    /// from the speakers' midpoint to the head, cm
-    pub dist_listener: f64,
+    /// XTC on the binaural decoder's output (Enable for Binaural; `enabled_bin`)
+    pub enabled_binaural: bool,
+    /// XTC on the stereo "ref" bus, stereo sources that skip the binaural rendering (Enable for Stereo; `enabled_st`)
+    pub enabled_stereo: bool,
+    /// between the two speakers, centimetres (`dist_spk`)
+    pub speaker_spacing_centimetres: f64,
+    /// ear to ear, centimetres (`dist_ears`)
+    pub head_diameter_centimetres: f64,
+    /// from the speakers' midpoint to the head, centimetres (`dist_listener`)
+    pub listener_distance_centimetres: f64,
     /// sent to the DSP, not on the editor, undocumented (a filter length or a precision?); carried, not used
     pub accuracy: f64,
 }
 
 impl Default for SpatialIntercom {
-    /// Its defaults: a desk, speakers 42 cm apart, the listener 60 cm away, a 21.5 cm head, both paths off.
+    /// Its defaults: a desk, speakers 42 centimetres apart, the listener 60 centimetres away, a 21.5 centimetre
+    /// head, both paths off.
     fn default() -> Self {
-        SpatialIntercom { enabled_bin: false, enabled_st: false, dist_spk: 42.0, dist_ears: 21.5, dist_listener: 60.0, accuracy: 1000.0 }
+        SpatialIntercom {
+            enabled_binaural: false,
+            enabled_stereo: false,
+            speaker_spacing_centimetres: 42.0,
+            head_diameter_centimetres: 21.5,
+            listener_distance_centimetres: 60.0,
+            accuracy: 1000.0,
+        }
     }
 }
 
 impl SpatialIntercom {
     pub fn to_geometry(&self) -> Geometry {
-        Geometry { spkr_m: self.dist_spk / 100.0, dist_m: self.dist_listener / 100.0, head_m: self.dist_ears / 100.0 }
+        Geometry {
+            speaker_spacing_metres: self.speaker_spacing_centimetres / 100.0,
+            listener_distance_metres: self.listener_distance_centimetres / 100.0,
+            head_diameter_metres: self.head_diameter_centimetres / 100.0,
+        }
     }
 }
 
@@ -148,214 +177,272 @@ pub struct Room {
     pub depth: f64,
     pub height: f64,
     pub width: f64,
-    /// Attenuation of each surface 0 … 1 (default 0): front, back, left, right, ceiling, floor
-    pub attn: [f64; 6],
-    /// High Band (a high shelf on the reflections): 1000 … 10000 Hz (default 8000), −15 … +5 dB (default 0)
-    pub high_hz: f64,
-    pub high_db: f64,
-    /// Low Band (a low shelf): 20 … 600 Hz (default 100), −15 … +5 dB (default 0)
-    pub low_hz: f64,
-    pub low_db: f64,
+    /// Attenuation of each surface 0 … 1 (default 0): front, back, left, right, ceiling, floor (`attn` on the wire)
+    pub attenuation: [f64; 6],
+    /// High Band (a high shelf on the reflections): 1000 … 10000 hertz (default 8000), −15 … +5 decibels (default 0)
+    pub high_frequency_hertz: f64,
+    pub high_gain_decibels: f64,
+    /// Low Band (a low shelf): 20 … 600 hertz (default 100), −15 … +5 decibels (default 0)
+    pub low_frequency_hertz: f64,
+    pub low_gain_decibels: f64,
 }
 
-/// The attenuation keys, in `Room::attn`'s order.
+/// The attenuation keys, in `Room::attenuation`'s order.
 pub const WALLS: [&str; 6] = ["front", "back", "left", "right", "ceiling", "floor"];
 
 impl Room {
     /// `defaultRoom(letter)`; None for a letter that is not A … E.
     pub fn new(letter: &str) -> Option<Room> {
-        let letter = ROOMS.iter().find(|(l, _)| l.eq_ignore_ascii_case(letter.trim()))?.0;
-        Some(Room { letter, enabled: false, reflections: 0.0, size: 10.0, depth: 0.5, height: 0.5, width: 0.5, attn: [0.0; 6],
-                    high_hz: 8000.0, high_db: 0.0, low_hz: 100.0, low_db: 0.0 })
+        let letter = ROOMS.iter().find(|(room_letter, _)| room_letter.eq_ignore_ascii_case(letter.trim()))?.0;
+        Some(Room {
+            letter,
+            enabled: false,
+            reflections: 0.0,
+            size: 10.0,
+            depth: 0.5,
+            height: 0.5,
+            width: 0.5,
+            attenuation: [0.0; 6],
+            high_frequency_hertz: 8000.0,
+            high_gain_decibels: 0.0,
+            low_frequency_hertz: 100.0,
+            low_gain_decibels: 0.0,
+        })
     }
 
     /// The badge colour (A red, B blue, C green, D pink, E amber).
     pub fn colour(&self) -> &'static str {
-        ROOMS.iter().find(|(l, _)| *l == self.letter).map_or("red", |r| r.1)
+        ROOMS.iter().find(|(room_letter, _)| *room_letter == self.letter).map_or("red", |room| room.1)
     }
 
-    /// As Spatial Intercom sends it (`node.rooms`, `-rooms.modify`).
+    /// As Spatial Intercom sends it (`node.rooms`, `-rooms.modify`); the keys are its wire names.
     pub fn to_json(&self) -> serde_json::Value {
-        let attn: serde_json::Map<String, serde_json::Value> = WALLS.iter().zip(self.attn).map(|(k, v)| (k.to_string(), v.into())).collect();
+        let attenuation: serde_json::Map<String, serde_json::Value> = WALLS
+            .iter()
+            .zip(self.attenuation)
+            .map(|(wall, level)| (wall.to_string(), level.into()))
+            .collect();
         serde_json::json!({"letter": self.letter, "enabled": self.enabled, "reflections": self.reflections,
             "room": {"size": self.size, "depth": self.depth, "height": self.height, "width": self.width},
-            "attn": attn,
-            "eq": {"high": {"freq": self.high_hz, "gain": self.high_db}, "low": {"freq": self.low_hz, "gain": self.low_db}}})
+            "attn": attenuation,
+            "eq": {"high": {"freq": self.high_frequency_hertz, "gain": self.high_gain_decibels},
+                   "low": {"freq": self.low_frequency_hertz, "gain": self.low_gain_decibels}}})
     }
 
     /// Changes from a Spatial Intercom `RoomData` (whole or in part), each value checked against its slider's range.
     /// A `letter` in it moves the room.
-    pub fn set_json(&mut self, v: &serde_json::Value) -> Result<(), String> {
-        let o = v.as_object().ok_or("a room is an object (RoomData)")?;
-        let mut r = *self;
-        let num = |path: &str, v: &serde_json::Value, lo: f64, hi: f64| -> Result<f64, String> {
-            let x = v.as_f64().ok_or_else(|| format!("room {path} must be a number"))?;
-            if (lo..=hi).contains(&x) { Ok(x) } else { Err(format!("room {path} {x} is outside {lo} … {hi}")) }
+    pub fn set_json(&mut self, settings: &serde_json::Value) -> Result<(), String> {
+        let settings_object = settings.as_object().ok_or("a room is an object (RoomData)")?;
+        let mut updated = *self;
+        let checked_number = |path: &str, value: &serde_json::Value, lowest: f64, highest: f64| -> Result<f64, String> {
+            let number = value.as_f64().ok_or_else(|| format!("room {path} must be a number"))?;
+            if (lowest..=highest).contains(&number) {
+                Ok(number)
+            } else {
+                Err(format!("room {path} {number} is outside {lowest} … {highest}"))
+            }
         };
-        let sub = |k: &str| o.get(k).map(|v| v.as_object().ok_or_else(|| format!("room {k} must be an object"))).transpose();
-        for (k, v) in o {
-            match k.as_str() {
-                "letter" => r.letter = Room::new(v.as_str().unwrap_or("")).ok_or_else(|| format!("room letter {v} is not one of A … E"))?.letter,
-                "enabled" => r.enabled = v.as_bool().ok_or("room enabled must be true or false")?,
-                "reflections" => r.reflections = num(k, v, 0.0, 236.0)?.round(),
+        let nested_object = |key: &str| {
+            settings_object
+                .get(key)
+                .map(|value| value.as_object().ok_or_else(|| format!("room {key} must be an object")))
+                .transpose()
+        };
+        for (key, value) in settings_object {
+            match key.as_str() {
+                "letter" => {
+                    updated.letter = Room::new(value.as_str().unwrap_or(""))
+                        .ok_or_else(|| format!("room letter {value} is not one of A … E"))?
+                        .letter
+                }
+                "enabled" => updated.enabled = value.as_bool().ok_or("room enabled must be true or false")?,
+                "reflections" => updated.reflections = checked_number(key, value, 0.0, 236.0)?.round(),
                 "room" | "attn" | "eq" => {}
-                _ => return Err(format!("a room has no '{k}'")),
+                _ => return Err(format!("a room has no '{key}'")),
             }
         }
-        if let Some(s) = sub("room")? {
-            for (k, v) in s {
-                match k.as_str() {
-                    "size" => r.size = num("size", v, 5.0, 20.0)?,
-                    "depth" => r.depth = num("depth", v, 0.0, 1.0)?,
-                    "height" => r.height = num("height", v, 0.0, 1.0)?,
-                    "width" => r.width = num("width", v, 0.0, 1.0)?,
-                    _ => return Err(format!("a room's shape has no '{k}'")),
+        if let Some(shape) = nested_object("room")? {
+            for (key, value) in shape {
+                match key.as_str() {
+                    "size" => updated.size = checked_number("size", value, 5.0, 20.0)?,
+                    "depth" => updated.depth = checked_number("depth", value, 0.0, 1.0)?,
+                    "height" => updated.height = checked_number("height", value, 0.0, 1.0)?,
+                    "width" => updated.width = checked_number("width", value, 0.0, 1.0)?,
+                    _ => return Err(format!("a room's shape has no '{key}'")),
                 }
             }
         }
-        if let Some(a) = sub("attn")? {
-            for (k, v) in a {
-                let i = WALLS.iter().position(|w| w == k).ok_or_else(|| format!("a room has no wall '{k}'"))?;
-                r.attn[i] = num(k, v, 0.0, 1.0)?;
+        if let Some(attenuations) = nested_object("attn")? {
+            for (key, value) in attenuations {
+                let wall_index =
+                    WALLS.iter().position(|wall| wall == key).ok_or_else(|| format!("a room has no wall '{key}'"))?;
+                updated.attenuation[wall_index] = checked_number(key, value, 0.0, 1.0)?;
             }
         }
-        if let Some(e) = sub("eq")? {
-            for (band, v) in e {
-                let b = v.as_object().ok_or_else(|| format!("room eq {band} must be an object"))?;
-                for (k, v) in b {
-                    match (band.as_str(), k.as_str()) {
-                        ("high", "freq") => r.high_hz = num("eq.high.freq", v, 1000.0, 10000.0)?,
-                        ("high", "gain") => r.high_db = num("eq.high.gain", v, -15.0, 5.0)?,
-                        ("low", "freq") => r.low_hz = num("eq.low.freq", v, 20.0, 600.0)?,
-                        ("low", "gain") => r.low_db = num("eq.low.gain", v, -15.0, 5.0)?,
-                        _ => return Err(format!("a room's eq has no '{band}.{k}'")),
+        if let Some(equaliser) = nested_object("eq")? {
+            for (band, band_value) in equaliser {
+                let band_settings =
+                    band_value.as_object().ok_or_else(|| format!("room eq {band} must be an object"))?;
+                for (key, value) in band_settings {
+                    match (band.as_str(), key.as_str()) {
+                        ("high", "freq") => {
+                            updated.high_frequency_hertz = checked_number("eq.high.freq", value, 1000.0, 10000.0)?
+                        }
+                        ("high", "gain") => updated.high_gain_decibels = checked_number("eq.high.gain", value, -15.0, 5.0)?,
+                        ("low", "freq") => updated.low_frequency_hertz = checked_number("eq.low.freq", value, 20.0, 600.0)?,
+                        ("low", "gain") => updated.low_gain_decibels = checked_number("eq.low.gain", value, -15.0, 5.0)?,
+                        _ => return Err(format!("a room's eq has no '{band}.{key}'")),
                     }
                 }
             }
         }
-        *self = r;
+        *self = updated;
         Ok(())
     }
 }
 
-fn peak(x: &[f64]) -> f64 {
-    x.iter().fold(0.0, |m, s| m.max(s.abs()))
+fn peak(samples: &[f64]) -> f64 {
+    samples.iter().fold(0.0, |largest, sample| largest.max(sample.abs()))
 }
 
-/// `audio.delay`: round(n) zeros in front.
-fn delay(y: &[f64], n: f64) -> Vec<f64> {
-    let n = n.round().max(0.0) as usize;
-    let mut out = vec![0.0; n + y.len()];
-    out[n..].copy_from_slice(y);
-    out
+/// `audio.delay`: round(sample count) zeros in front.
+fn delay(signal: &[f64], sample_count: f64) -> Vec<f64> {
+    let sample_count = sample_count.round().max(0.0) as usize;
+    let mut output = vec![0.0; sample_count + signal.len()];
+    output[sample_count..].copy_from_slice(signal);
+    output
 }
 
 /// `audio.fractional_delay` (mode 'conv'), quirks and all.
-fn fractional_delay(y: &[f64], time: f64, sr: f64) -> Vec<f64> {
-    let samples = time * sr;
+fn fractional_delay(signal: &[f64], time: f64, sample_rate: f64) -> Vec<f64> {
+    let samples = time * sample_rate;
     if samples.fract() == 0.0 {
-        return delay(y, samples);
+        return delay(signal, samples);
     }
-    let reference = peak(y);
-    let (f, i) = (samples.fract(), samples.trunc());
-    let d = delay(y, i);
-    // np.convolve(d, [f, i - f], "same"): a 2-tap kernel, "same" keeps the first len(d) of the full convolution
-    let mut out: Vec<f64> = (0..d.len()).map(|k| f * d[k] + if k > 0 { (i - f) * d[k - 1] } else { 0.0 }).collect();
-    let p = peak(&out);
-    if p > 0.0 {
-        out.iter_mut().for_each(|s| *s *= reference / p);
+    let reference = peak(signal);
+    let (fraction, whole) = (samples.fract(), samples.trunc());
+    let delayed = delay(signal, whole);
+    // np.convolve(delayed, [fraction, whole - fraction], "same"): a 2-tap kernel, "same" keeps the first
+    // length(delayed) of the full convolution
+    let mut output: Vec<f64> = (0..delayed.len())
+        .map(|sample_index| {
+            fraction * delayed[sample_index]
+                + if sample_index > 0 { (whole - fraction) * delayed[sample_index - 1] } else { 0.0 }
+        })
+        .collect();
+    let output_peak = peak(&output);
+    if output_peak > 0.0 {
+        output.iter_mut().for_each(|sample| *sample *= reference / output_peak);
     }
-    out
+    output
 }
 
-/// One pass of a first-order filter (scipy `lfilter`, transposed direct form II) from state `z`.
-fn lfilter(b0: f64, b1: f64, a1: f64, x: &[f64], mut z: f64) -> Vec<f64> {
-    x.iter()
-        .map(|&s| {
-            let y = b0 * s + z;
-            z = b1 * s - a1 * y;
-            y
+/// One pass of a first-order filter (scipy `lfilter`, transposed direct form II) from state `state`.
+fn linear_filter(
+    input_gain: f64,
+    previous_input_gain: f64,
+    previous_output_gain: f64,
+    input: &[f64],
+    mut state: f64,
+) -> Vec<f64> {
+    input
+        .iter()
+        .map(|&sample| {
+            let output = input_gain * sample + state;
+            state = previous_input_gain * sample - previous_output_gain * output;
+            output
         })
         .collect()
 }
 
-/// scipy `filtfilt(b, a, x)` for a first-order filter: odd padding of 3 × max(len a, len b) = 6 samples, the
-/// steady-state start (`lfilter_zi`) scaled by the edge, forward, then backward.
-pub fn filtfilt(b0: f64, b1: f64, a1: f64, x: &[f64]) -> Vec<f64> {
-    let n = x.len();
-    let pad = 6;
-    if n <= pad {
-        // scipy refuses (len(x) must be > padlen); the Python never gets here with real audio
-        return x.to_vec();
+/// scipy `filtfilt(b, a, x)` for a first-order filter: odd padding of 3 × maximum(length a, length b) = 6
+/// samples, the steady-state start (`lfilter_zi`) scaled by the edge, forward, then backward.
+pub fn zero_phase_filter(input_gain: f64, previous_input_gain: f64, previous_output_gain: f64, input: &[f64]) -> Vec<f64> {
+    let sample_count = input.len();
+    let padding = 6;
+    if sample_count <= padding {
+        // scipy refuses (the length of the input must be more than the padding); the Python never gets here with
+        // real audio
+        return input.to_vec();
     }
-    let zi = (b1 - a1 * b0) / (1.0 + a1);
-    let mut ext = Vec::with_capacity(n + 2 * pad);
-    ext.extend((1..=pad).rev().map(|k| 2.0 * x[0] - x[k]));
-    ext.extend_from_slice(x);
-    ext.extend((2..pad + 2).map(|k| 2.0 * x[n - 1] - x[n - k]));
-    let fwd = lfilter(b0, b1, a1, &ext, zi * ext[0]);
-    let rev: Vec<f64> = fwd.iter().rev().copied().collect();
-    let back = lfilter(b0, b1, a1, &rev, zi * rev[0]);
-    back.iter().rev().skip(pad).take(n).copied().collect()
+    let initial_state = (previous_input_gain - previous_output_gain * input_gain) / (1.0 + previous_output_gain);
+    let mut extended = Vec::with_capacity(sample_count + 2 * padding);
+    extended.extend((1..=padding).rev().map(|offset| 2.0 * input[0] - input[offset]));
+    extended.extend_from_slice(input);
+    extended.extend((2..padding + 2).map(|offset| 2.0 * input[sample_count - 1] - input[sample_count - offset]));
+    let forward = linear_filter(input_gain, previous_input_gain, previous_output_gain, &extended, initial_state * extended[0]);
+    let reversed: Vec<f64> = forward.iter().rev().copied().collect();
+    let back = linear_filter(input_gain, previous_input_gain, previous_output_gain, &reversed, initial_state * reversed[0]);
+    back.iter().rev().skip(padding).take(sample_count).copied().collect()
 }
 
-/// `recursive_cancel`: the cancel copies, in order, until one falls under −70 dB of `reference` (that one dropped).
-/// `max_passes` only guards a geometry that would never die away.
-fn recursive_cancel(sig: &[f64], reference: f64, time: f64, atten: f64, hs: (f64, f64, f64), sr: f64, max_passes: usize) -> Vec<Vec<f64>> {
-    let mut out = Vec::new();
-    let mut cur = sig.to_vec();
-    for _ in 0..max_passes {
-        let inv: Vec<f64> = fractional_delay(&cur, time, sr).iter().map(|s| -s).collect();
-        let mut c = filtfilt(hs.0, hs.1, hs.2, &inv);
-        c.iter_mut().for_each(|s| *s *= atten);
-        let db = 20.0 * (peak(&c) / reference).log10();
-        if db < THRESHOLD_DB {
+/// `recursive_cancel`: the cancel copies, in order, until one falls under −70 decibels of `reference` (that one
+/// dropped). `maximum_passes` only guards a geometry that would never die away.
+fn recursive_cancel(
+    signal: &[f64],
+    reference: f64,
+    delay_seconds: f64,
+    attenuation: f64,
+    shadow: (f64, f64, f64),
+    sample_rate: f64,
+    maximum_passes: usize,
+) -> Vec<Vec<f64>> {
+    let mut copies = Vec::new();
+    let mut current = signal.to_vec();
+    for _ in 0..maximum_passes {
+        let inverted: Vec<f64> =
+            fractional_delay(&current, delay_seconds, sample_rate).iter().map(|sample| -sample).collect();
+        let mut cancel_copy = zero_phase_filter(shadow.0, shadow.1, shadow.2, &inverted);
+        cancel_copy.iter_mut().for_each(|sample| *sample *= attenuation);
+        let level_decibels = 20.0 * (peak(&cancel_copy) / reference).log10();
+        if level_decibels < THRESHOLD_DECIBELS {
             break;
         }
-        out.push(c.clone());
-        cur = c;
+        copies.push(cancel_copy.clone());
+        current = cancel_copy;
     }
-    out
+    copies
 }
 
 /// `audio.sum_signals`: zero-padded to the longest.
-fn sum_signals(sigs: &[&[f64]]) -> Vec<f64> {
-    let n = sigs.iter().map(|s| s.len()).max().unwrap_or(0);
-    let mut y = vec![0.0; n];
-    for s in sigs {
-        y.iter_mut().zip(s.iter()).for_each(|(a, b)| *a += b);
+fn sum_signals(signals: &[&[f64]]) -> Vec<f64> {
+    let longest = signals.iter().map(|signal| signal.len()).max().unwrap_or(0);
+    let mut sum = vec![0.0; longest];
+    for signal in signals {
+        sum.iter_mut().zip(signal.iter()).for_each(|(total, sample)| *total += sample);
     }
-    y
+    sum
 }
 
 /// `cancel_crosstalk`: (near-ear copies summed, far-ear copies summed) for one channel, and how many passes it took.
-pub fn cancel_crosstalk(signal: &[f64], p: Paths, hs: (f64, f64, f64), sr: f64) -> (Vec<f64>, Vec<f64>, usize) {
+pub fn cancel_crosstalk(signal: &[f64], paths: Paths, shadow: (f64, f64, f64), sample_rate: f64) -> (Vec<f64>, Vec<f64>, usize) {
     let reference = peak(signal);
     if reference == 0.0 {
         return (Vec::new(), Vec::new(), 0);
     }
-    let sigs = recursive_cancel(signal, reference, p.delay_s(), p.attenuation(), hs, sr, 10_000);
-    let contra: Vec<&[f64]> = sigs.iter().step_by(2).map(|v| v.as_slice()).collect();
-    let ipsi: Vec<&[f64]> = sigs.iter().skip(1).step_by(2).map(|v| v.as_slice()).collect();
-    (sum_signals(&ipsi), sum_signals(&contra), sigs.len())
+    let copies =
+        recursive_cancel(signal, reference, paths.delay_seconds(), paths.attenuation(), shadow, sample_rate, 10_000);
+    let far_ear_copies: Vec<&[f64]> = copies.iter().step_by(2).map(|copy| copy.as_slice()).collect();
+    let near_ear_copies: Vec<&[f64]> = copies.iter().skip(1).step_by(2).map(|copy| copy.as_slice()).collect();
+    (sum_signals(&near_ear_copies), sum_signals(&far_ear_copies), copies.len())
 }
 
 /// The whole of the Python's `process_file` between reading and writing: a binaural pair in, the speaker feeds out
 /// (longer than the input by the cancelling tail, normalised to just under full scale).
-pub fn cancel_file(left: &[f64], right: &[f64], sr: f64, g: Geometry) -> [Vec<f64>; 2] {
-    let p = geometry(g);
-    let hs = headshadow(p.azimuth, g.head_m / 2.0, sr);
-    let (l_left, l_right, _) = cancel_crosstalk(left, p, hs, sr);
-    let (r_right, r_left, _) = cancel_crosstalk(right, p, hs, sr);
-    let mut l = sum_signals(&[&l_left, &r_left, left]);
-    let mut r = sum_signals(&[&l_right, &r_right, right]);
-    let n = l.len().max(r.len());
-    l.resize(n, 0.0);
-    r.resize(n, 0.0);
-    // audio.write_wav(norm=True)
-    let pk = peak(&l).max(peak(&r)) + 0.00003;
-    l.iter_mut().chain(r.iter_mut()).for_each(|s| *s /= pk);
-    [l, r]
+pub fn cancel_file(left: &[f64], right: &[f64], sample_rate: f64, placement: Geometry) -> [Vec<f64>; 2] {
+    let paths = geometry(placement);
+    let shadow = head_shadow(paths.azimuth, placement.head_diameter_metres / 2.0, sample_rate);
+    let (left_into_left, left_into_right, _) = cancel_crosstalk(left, paths, shadow, sample_rate);
+    let (right_into_right, right_into_left, _) = cancel_crosstalk(right, paths, shadow, sample_rate);
+    let mut left_feed = sum_signals(&[&left_into_left, &right_into_left, left]);
+    let mut right_feed = sum_signals(&[&left_into_right, &right_into_right, right]);
+    let sample_count = left_feed.len().max(right_feed.len());
+    left_feed.resize(sample_count, 0.0);
+    right_feed.resize(sample_count, 0.0);
+    // `audio.write_wav(norm=True)`: normalised to the peak
+    let normalising_peak = peak(&left_feed).max(peak(&right_feed)) + 0.00003;
+    left_feed.iter_mut().chain(right_feed.iter_mut()).for_each(|sample| *sample /= normalising_peak);
+    [left_feed, right_feed]
 }
 
 #[cfg(test)]
@@ -365,75 +452,83 @@ mod tests {
     /// The worked numbers in inserts/reference/XTC.md.
     #[test]
     fn worked_numbers() {
-        let db = |g: f64| 20.0 * g.log10();
-        let p = geometry(Geometry::PYTHON);
-        assert!((p.delta_d() - 0.0573).abs() < 0.0005, "{}", p.delta_d());
-        assert!((p.delay_s() * 1e6 - 167.0).abs() < 1.0);
-        assert!((db(p.attenuation()) + 0.85).abs() < 0.02);
-        assert!((p.delay_s() * 48000.0 - 8.0).abs() < 0.05);
-        let si = SpatialIntercom::default();
-        let p = geometry(si.to_geometry());
-        assert!((p.delta_d() - 0.0724).abs() < 0.0005, "{}", p.delta_d());
-        assert!((p.delay_s() * 1e6 - 211.0).abs() < 1.0);
-        assert!((db(p.attenuation()) + 0.98).abs() < 0.02);
-        assert!((p.delay_s() * 48000.0 - 10.1).abs() < 0.05);
+        let to_decibels = |gain: f64| 20.0 * gain.log10();
+        let paths = geometry(Geometry::PYTHON);
+        assert!((paths.path_difference() - 0.0573).abs() < 0.0005, "{}", paths.path_difference());
+        assert!((paths.delay_seconds() * 1e6 - 167.0).abs() < 1.0);
+        assert!((to_decibels(paths.attenuation()) + 0.85).abs() < 0.02);
+        assert!((paths.delay_seconds() * 48000.0 - 8.0).abs() < 0.05);
+        let spatial_intercom = SpatialIntercom::default();
+        let paths = geometry(spatial_intercom.to_geometry());
+        assert!((paths.path_difference() - 0.0724).abs() < 0.0005, "{}", paths.path_difference());
+        assert!((paths.delay_seconds() * 1e6 - 211.0).abs() < 1.0);
+        assert!((to_decibels(paths.attenuation()) + 0.98).abs() < 0.02);
+        assert!((paths.delay_seconds() * 48000.0 - 10.1).abs() < 0.05);
     }
 
     #[test]
     fn rooms_as_spatial_intercom_has_them() {
-        let mut r = Room::new("c").unwrap();
-        assert_eq!((r.letter, r.colour()), ("C", "green"));
+        let mut room = Room::new("c").unwrap();
+        assert_eq!((room.letter, room.colour()), ("C", "green"));
         // defaultRoom round trip
-        let d = r.to_json();
-        assert_eq!(d["room"]["size"], 10.0);
-        assert_eq!(d["eq"]["high"]["freq"], 8000.0);
+        let room_json = room.to_json();
+        assert_eq!(room_json["room"]["size"], 10.0);
+        assert_eq!(room_json["eq"]["high"]["freq"], 8000.0);
         let mut back = Room::new("A").unwrap();
-        back.set_json(&d).unwrap();
-        assert_eq!(back, r);
-        r.set_json(&serde_json::json!({"enabled": true, "reflections": 120, "attn": {"ceiling": 0.4}, "eq": {"low": {"gain": -6}}})).unwrap();
-        assert!(r.enabled && r.reflections == 120.0 && r.attn[4] == 0.4 && r.low_db == -6.0);
+        back.set_json(&room_json).unwrap();
+        assert_eq!(back, room);
+        room.set_json(&serde_json::json!({"enabled": true, "reflections": 120, "attn": {"ceiling": 0.4}, "eq": {"low": {"gain": -6}}}))
+            .unwrap();
+        assert!(room.enabled && room.reflections == 120.0 && room.attenuation[4] == 0.4 && room.low_gain_decibels == -6.0);
         // out of range or unknown: refused, nothing changed
-        assert!(r.set_json(&serde_json::json!({"reflections": 300})).is_err());
-        assert!(r.set_json(&serde_json::json!({"room": {"size": 4}})).is_err());
-        assert!(r.set_json(&serde_json::json!({"attn": {"roof": 0.1}})).is_err());
+        assert!(room.set_json(&serde_json::json!({"reflections": 300})).is_err());
+        assert!(room.set_json(&serde_json::json!({"room": {"size": 4}})).is_err());
+        assert!(room.set_json(&serde_json::json!({"attn": {"roof": 0.1}})).is_err());
         assert!(Room::new("F").is_none());
-        assert_eq!(r.reflections, 120.0);
+        assert_eq!(room.reflections, 120.0);
     }
 
     #[test]
-    fn filtfilt_is_zero_phase_and_unity_at_dc() {
-        let (b0, b1, a1) = headshadow(0.27, 0.1075, 44100.0);
-        // a constant through a DC-unity shelf, forward and back, stays put (scipy's steady-state start)
-        let y = filtfilt(b0, b1, a1, &vec![0.5; 64]);
-        assert!(y.iter().all(|s| (s - 0.5).abs() < 1e-9));
+    fn zero_phase_filter_is_zero_phase_and_unity_at_direct_current() {
+        let (input_gain, previous_input_gain, previous_output_gain) = head_shadow(0.27, 0.1075, 44100.0);
+        // a constant through a shelf of unity gain at direct current, forward and back, stays put (scipy's
+        // steady-state start)
+        let output = zero_phase_filter(input_gain, previous_input_gain, previous_output_gain, &vec![0.5; 64]);
+        assert!(output.iter().all(|sample| (sample - 0.5).abs() < 1e-9));
         // a centred click stays centred
-        let mut x = vec![0.0; 201];
-        x[100] = 1.0;
-        let y = filtfilt(b0, b1, a1, &x);
-        let at = y.iter().enumerate().fold((0, 0.0), |m, (i, s)| if s.abs() > m.1 { (i, s.abs()) } else { m }).0;
-        assert_eq!(at, 100);
-        assert!((0..100).all(|k| (y[100 - k] - y[100 + k]).abs() < 1e-9));
+        let mut click = vec![0.0; 201];
+        click[100] = 1.0;
+        let output = zero_phase_filter(input_gain, previous_input_gain, previous_output_gain, &click);
+        let peak_index = output
+            .iter()
+            .enumerate()
+            .fold((0, 0.0), |best, (sample_index, sample)| {
+                if sample.abs() > best.1 { (sample_index, sample.abs()) } else { best }
+            })
+            .0;
+        assert_eq!(peak_index, 100);
+        assert!((0..100).all(|offset| (output[100 - offset] - output[100 + offset]).abs() < 1e-9));
     }
 
     #[test]
     fn recursion_runs_down_to_minus_70() {
-        // a click: about 80 passes at the Python's defaults (−0.85 dB a pass), then the file is normalised
-        let sr = 44100.0;
-        let mut l = vec![0.0; 4410];
-        for i in 0..32 {
-            l[100 + i] = (std::f64::consts::PI * i as f64 / 32.0).sin().powi(2);
+        // a click: about 80 passes at the Python's defaults (−0.85 decibels a pass), then the file is normalised
+        let sample_rate = 44100.0;
+        let mut click = vec![0.0; 4410];
+        for sample_index in 0..32 {
+            click[100 + sample_index] = (std::f64::consts::PI * sample_index as f64 / 32.0).sin().powi(2);
         }
-        let p = geometry(Geometry::PYTHON);
-        let hs = headshadow(p.azimuth, Geometry::PYTHON.head_m / 2.0, sr);
-        let (near, far, passes) = cancel_crosstalk(&l, p, hs, sr);
+        let paths = geometry(Geometry::PYTHON);
+        let shadow = head_shadow(paths.azimuth, Geometry::PYTHON.head_diameter_metres / 2.0, sample_rate);
+        let (near, far, passes) = cancel_crosstalk(&click, paths, shadow, sample_rate);
         assert!((40..200).contains(&passes), "{passes}");
         // the first copy is upside down on the far side
-        assert!(far.iter().fold(0.0f64, |m, &s| m.min(s)) < -0.5);
+        assert!(far.iter().fold(0.0f64, |lowest, &sample| lowest.min(sample)) < -0.5);
         assert!(!near.is_empty());
-        let [ol, or] = cancel_file(&l, &vec![0.0; 4410], sr, Geometry::PYTHON);
-        assert_eq!(ol.len(), or.len());
-        assert!(ol.len() > l.len());
-        let pk = peak(&ol).max(peak(&or));
-        assert!(pk < 1.0 && pk > 0.999);
+        let [left_feed, right_feed] = cancel_file(&click, &vec![0.0; 4410], sample_rate, Geometry::PYTHON);
+        assert_eq!(left_feed.len(), right_feed.len());
+        assert!(left_feed.len() > click.len());
+        let output_peak = peak(&left_feed).max(peak(&right_feed));
+        assert!(output_peak < 1.0 && output_peak > 0.999);
     }
 }

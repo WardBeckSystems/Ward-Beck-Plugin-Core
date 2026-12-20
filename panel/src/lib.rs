@@ -16,7 +16,7 @@ mod map;
 pub mod module;
 
 pub use check_in::{format_of, CheckIn};
-pub use module::{robertson, setup, Bind, FaceDef, Rack, Wiring};
+pub use module::{robertson, setup, Bind, FaceDefinition, Rack, Wiring};
 
 pub use nih_plug_egui;
 pub use nih_plug_egui::egui;

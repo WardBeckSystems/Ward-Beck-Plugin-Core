@@ -89,11 +89,11 @@ fn main() {
     let num = |s: Option<&String>| s.and_then(|v| v.parse::<f64>().ok()).unwrap_or_else(|| { eprintln!("a number is needed"); exit(2) });
     while i < a.len() {
         match a[i].as_str() {
-            "-s" | "--spkr_to_spkr" => { g.spkr_m = num(a.get(i + 1)); i += 1 }
-            "-l" | "--lstnr_to_spkr" => { g.dist_m = num(a.get(i + 1)); i += 1 }
-            "-e" | "--ear_to_ear" => { g.head_m = num(a.get(i + 1)); i += 1 }
+            "-s" | "--spkr_to_spkr" => { g.speaker_spacing_metres = num(a.get(i + 1)); i += 1 }
+            "-l" | "--lstnr_to_spkr" => { g.listener_distance_metres = num(a.get(i + 1)); i += 1 }
+            "-e" | "--ear_to_ear" => { g.head_diameter_metres = num(a.get(i + 1)); i += 1 }
             "--cm" => {
-                g = xtc::SpatialIntercom { dist_spk: num(a.get(i + 1)), dist_listener: num(a.get(i + 2)), dist_ears: num(a.get(i + 3)), ..Default::default() }.to_geometry();
+                g = xtc::SpatialIntercom { speaker_spacing_centimetres: num(a.get(i + 1)), listener_distance_centimetres: num(a.get(i + 2)), head_diameter_centimetres: num(a.get(i + 3)), ..Default::default() }.to_geometry();
                 i += 3
             }
             "-h" | "--help" => { println!("xtc in.wav out.wav [-s SPKR_m] [-l DIST_m] [-e HEAD_m] | [--cm SPKR DIST HEAD]"); return }
@@ -105,7 +105,7 @@ fn main() {
     let b = fs::read(inp).unwrap_or_else(|e| { eprintln!("{inp}: {e}"); exit(1) });
     let (sr, l, r) = read_wav(&b).unwrap_or_else(|e| { eprintln!("{inp}: {e}"); exit(1) });
     let p = xtc::geometry(g);
-    eprintln!("d1 {:.4} m, d2 {:.4} m, delay {:.1} µs, attenuation {:.2} dB", p.d1, p.d2, p.delay_s() * 1e6, 20.0 * p.attenuation().log10());
+    eprintln!("d1 {:.4} m, d2 {:.4} m, delay {:.1} µs, attenuation {:.2} dB", p.near_ear_metres, p.far_ear_metres, p.delay_seconds() * 1e6, 20.0 * p.attenuation().log10());
     let [ol, or] = xtc::cancel_file(&l, &r, sr as f64, g);
     write_wav(out, sr, &ol, &or).unwrap_or_else(|e| { eprintln!("{out}: {e}"); exit(1) });
 }

@@ -113,7 +113,7 @@ pub fn create(params: Arc<DynParams>, shared: Arc<Shared>) -> Option<Box<dyn Edi
             let b = bar(params.id);
             if b > 0.0 {
                 let k = room.width() / rack.width();
-                let (top, rest) = room.split_top_bottom_at_y(room.top() + b * k.min(room.height() / (wbs_panel::module::MOD_H + 22.0 + b)));
+                let (top, rest) = room.split_top_bottom_at_y(room.top() + b * k.min(room.height() / (wbs_panel::module::MODULE_HEIGHT + 22.0 + b)));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(top), |ui| band_bar(ui, setter, &params));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(rest), |ui| rack.show(ui, setter, &Wired { p: &params, s: &shared }));
             } else {

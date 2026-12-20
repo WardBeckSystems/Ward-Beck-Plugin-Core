@@ -42,7 +42,7 @@ use super::{flag, num, Dsp};
 use serde_json::{json, Map, Value};
 use std::f32::consts::PI;
 
-const C: f32 = super::xtc::C as f32;
+const C: f32 = super::xtc::SPEED_OF_SOUND as f32;
 use super::xtc::{Room, ROOMS};
 /// the delay line, samples (≥ the largest crosstalk delay at 192 kHz)
 const LINE: usize = 1024;
@@ -56,13 +56,13 @@ struct Geometry {
 
 /// The Python's compute_geometry (xtc.rs): (d1, d2, θ to the speaker).
 fn geometry(g: Geometry) -> (f32, f32, f32) {
-    let p = super::xtc::geometry(super::xtc::Geometry { spkr_m: g.spkr_m as f64, dist_m: g.dist_m as f64, head_m: g.head_m as f64 });
-    (p.d1 as f32, p.d2 as f32, p.azimuth as f32)
+    let p = super::xtc::geometry(super::xtc::Geometry { speaker_spacing_metres: g.spkr_m as f64, listener_distance_metres: g.dist_m as f64, head_diameter_metres: g.head_m as f64 });
+    (p.near_ear_metres as f32, p.far_ear_metres as f32, p.azimuth as f32)
 }
 
 /// The Python's headshadow_filter_coefficients (xtc.rs): b0, b1, a1 (y = b0 x + b1 x₋₁ − a1 y₋₁).
 fn headshadow(theta: f32, r: f32, sr: f32) -> (f32, f32, f32) {
-    let (b0, b1, a1) = super::xtc::headshadow(theta as f64, r as f64, sr as f64);
+    let (b0, b1, a1) = super::xtc::head_shadow(theta as f64, r as f64, sr as f64);
     (b0 as f32, b1 as f32, a1 as f32)
 }
 
