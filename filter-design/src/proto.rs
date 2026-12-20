@@ -180,6 +180,13 @@ pub fn lowpass_decibels(family: Family, order: usize, angular_frequency: f64) ->
     }
 }
 
+/// The old name of `lowpass_decibels`, kept as an alias.
+/// Why: XTM.WBSps.ca/Variable-Filter.WBSps.ca (another repository) still calls it; it goes when that caller is renamed (COORDINATED.md).
+#[inline]
+pub fn lowpass_db(family: Family, order: usize, angular_frequency: f64) -> f64 {
+    lowpass_decibels(family, order, angular_frequency)
+}
+
 /// What a set of prototype poles becomes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
