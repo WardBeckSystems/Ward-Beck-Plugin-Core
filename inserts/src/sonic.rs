@@ -13,7 +13,7 @@
 //! IN out: straight through. Meters: `heat` (dBFS of the distortion mixed in), `on` (the HEAT lamp: IN and `heat` over HEAT_LIT, the plugin's
 //! panel lights it by the same rule, `Sonic::heat_lit`).
 
-use super::{flag, num, Dsp};
+use super::{flag_setting, number_setting, Dsp};
 use serde_json::{json, Map, Value};
 
 /// dBFS of the distortion mixed in over which the HEAT lamp lights
@@ -86,8 +86,8 @@ impl Dsp for Sonic {
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
         for (k, v) in c {
             match k.as_str() {
-                "insert" => self.insert = flag(k, v)?,
-                "magic" => self.magic = num(k, v, 0.0, 1.0)?,
+                "insert" => self.insert = flag_setting(k, v)?,
+                "magic" => self.magic = number_setting(k, v, 0.0, 1.0)?,
                 _ => return Err(format!("M459S has no control '{k}'")),
             }
         }

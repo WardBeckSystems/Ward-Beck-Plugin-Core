@@ -4,7 +4,7 @@
 //!
 //! 10 s of pink noise (as the Generators' pink) through the M423K (id DLY-1K) insert (TIME 10 ms) and the M462 insert (MID 1 kHz,
 //! +6 dB; LF and HF flat), into the CM-15 insert as its flow, the pink noise as its KEY (the REFERENCE). Mono, 256-frame
-//! blocks at 48 kHz, through `Pre` (Insert::new) as the Tap's racks run them. The CM-14 on the same pink noise reads its
+//! blocks at 48 kHz, through `Preamp` (Insert::new) as the Tap's racks run them. The CM-14 on the same pink noise reads its
 //! bands within ± 1.25 dB of their mean (its own crate tests the ± 1 dB done-when over twenty noises).
 
 use serde_json::json;

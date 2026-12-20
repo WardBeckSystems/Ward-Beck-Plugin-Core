@@ -4,7 +4,7 @@
 //! time a stream needs to line up with another (a picture, a far speaker, a slower path). IN out: straight through.
 //! A change of MS jumps (no pitch glide): the buffer is read from the new place at once.
 
-use super::{flag, num, Dsp};
+use super::{flag_setting, number_setting, Dsp};
 use serde_json::{json, Map, Value};
 
 const MAX_MS: f32 = 1000.0;
@@ -54,8 +54,8 @@ impl Dsp for Delay {
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
         for (k, v) in c {
             match k.as_str() {
-                "insert" => self.insert = flag(k, v)?,
-                "ms" => self.ms = num(k, v, 1.0, MAX_MS)?.round(),
+                "insert" => self.insert = flag_setting(k, v)?,
+                "ms" => self.ms = number_setting(k, v, 1.0, MAX_MS)?.round(),
                 _ => return Err(format!("M423K has no control '{k}'")),
             }
         }

@@ -1,8 +1,8 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The Ward-Beck module DSPs as inserts: each module's own DSP crate (MODULES.<CATEGORY>.<Mxxx>/SOFTWARE/plugin,
-//! the crate that also builds its VST3 / CLAP) behind one face, settings and meters as JSON, chained by name.
+//! The Ward-Beck modules' DSP (Digital Signal Processing) as inserts: each module's own DSP crate (MODULES.<CATEGORY>.<Mxxx>/SOFTWARE/plugin,
+//! the crate that also builds its VST3 (Virtual Studio Technology 3) / CLAP (CLever Audio Plug-in)) behind one face, settings and meters as JSON (JavaScript Object Notation), chained by name.
 //!
-//! One grammar for every host (the XTM's FILTERS and COMPRESSOR racks in the browser, the Audio Tap's
+//! One grammar for every host (the XTM's (Ward-Beck XTM console) FILTERS and COMPRESSOR racks in the browser, the Audio Tap's
 //! `/api/inserts`):
 //!
 //! ```text
@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 /// One module's DSP behind a common face.
 pub trait Dsp: Send {
     /// `chans`: planar audio, processed in place.
-    fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]);
+    fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]);
     /// The settings to save, as JSON, by the names that `set` takes.
     fn settings(&self) -> Value;
     /// Changes the settings named; a wrong name or a value out of range is the error.
@@ -29,8 +29,8 @@ pub trait Dsp: Send {
     /// What the lamps, the meters and the screens of the face show, as JSON.
     fn meters(&self) -> Value;
     /// Process with a KEY input (planar; the M467's detector listens to it). A module without one ignores it.
-    fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], _key: &[&[f32]]) {
-        self.process(sample_rate, chans);
+    fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], _key: &[&[f32]]) {
+        self.process(sample_rate, channels);
     }
     /// Does it take a KEY input?
     fn keyed(&self) -> bool {
@@ -43,20 +43,20 @@ pub trait Dsp: Send {
     }
     /// Splits planar `input` into `ways()` outputs in `outs` (each as many channels and frames; resized here).
     /// The default: one output, the input processed. Why: a host that writes ways calls this for every module.
-    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outs: &mut Vec<Vec<Vec<f32>>>) {
-        outs.resize_with(1, Vec::new);
-        outs[0].resize_with(input.len(), Vec::new);
-        for (o, i) in outs[0].iter_mut().zip(input) {
-            o.clear();
-            o.extend_from_slice(i);
+    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outputs: &mut Vec<Vec<Vec<f32>>>) {
+        outputs.resize_with(1, Vec::new);
+        outputs[0].resize_with(input.len(), Vec::new);
+        for (output, input_channel) in outputs[0].iter_mut().zip(input) {
+            output.clear();
+            output.extend_from_slice(input_channel);
         }
-        let mut sl: Vec<&mut [f32]> = outs[0].iter_mut().map(|c| c.as_mut_slice()).collect();
-        self.process(sample_rate, &mut sl);
+        let mut slices: Vec<&mut [f32]> = outputs[0].iter_mut().map(|channel| channel.as_mut_slice()).collect();
+        self.process(sample_rate, &mut slices);
     }
 }
 
 /// A module that can be inserted.
-pub struct ModuleDef {
+pub struct ModuleDefinition {
     pub id: &'static str,
     pub name: &'static str,
     pub year: u32,
@@ -65,50 +65,50 @@ pub struct ModuleDef {
     make: fn() -> Box<dyn Dsp>,
 }
 
-/// Every module that can be inserted. An `id` is for good (saved settings and the API use it); the face may show a newer model
+/// Every module that can be inserted. An `id` is for good (saved settings and the API (Application Programming Interface) use it); the face may show a newer model
 /// number: AEC-1 M705E, CTC-1 M705C, RBX30 M465S, REMT M465P, DLY-1K M423K, RMA-404 M400F, SONIC M459S, M466S M401.
-pub const MODULES: &[ModuleDef] = &[
-    ModuleDef { id: "M404", name: "Hi-Lo Pass Equalizer", year: 1968, category: "FILTERS", make: || Box::new(filters::M404Insert::default()) },
-    ModuleDef { id: "M464", name: "High Pass Low Pass Filter", year: 1976, category: "FILTERS", make: || Box::new(filters::M464Insert::default()) },
-    ModuleDef { id: "M402B", name: "Effects Equalizer", year: 1970, category: "FILTERS", make: || Box::new(filters::M402BInsert::default()) },
-    ModuleDef { id: "M462", name: "Equalizer", year: 1974, category: "FILTERS", make: || Box::new(eqs::M462Insert::default()) },
-    ModuleDef { id: "M462A", name: "Equalizer Module", year: 1976, category: "FILTERS", make: || Box::new(eqs::M462AInsert::default()) },
-    ModuleDef { id: "M462B", name: "Parametric EQ", year: 1974, category: "FILTERS", make: || Box::new(eqs::M462BInsert::default()) },
-    ModuleDef { id: "M466", name: "Compressor - Limiter", year: 1976, category: "DYNAMICS", make: || Box::new(m466::Insert::default()) },
-    ModuleDef { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
-    ModuleDef { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
-    ModuleDef { id: "M466L", name: "Limiter", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::L)) },
-    ModuleDef { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::D)) },
-    ModuleDef { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::C)) },
-    ModuleDef { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
-    ModuleDef { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repo_modules::M425(wbs_m425::Trim::new())) },
-    ModuleDef { id: "M468S", name: "Channel Shuffler", year: 2026, category: "TRIM", make: || Box::new(repo_modules::M468S(wbs_m468s::Shuffler::new())) },
-    ModuleDef { id: "M423", name: "Long Delay", year: 2026, category: "DELAY", make: || Box::new(repo_modules::M423(wbs_m423::LongDelay::new())) },
-    ModuleDef { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M464V(wbs_variable_filter::M464V::new())) },
-    ModuleDef { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::Aec::new()) },
-    ModuleDef { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
-    ModuleDef { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repo_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
-    ModuleDef { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M417(wbs_ambient_compensator::M417::new())) },
-    ModuleDef { id: "M406L", name: "Leveler", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M406L(wbs_leveler::M406L::new())) },
-    ModuleDef { id: "M462P", name: "Parametric Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M462P(wbs_parametric_eq::M462P::new())) },
-    ModuleDef { id: "M402G", name: "Graphic Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M402G(wbs_graphic_eq::M402G::new())) },
-    ModuleDef { id: "M404F", name: "FIR Filter", year: 2026, category: "FILTERS", make: || Box::new(repo_modules::M404F(wbs_fir_filter::M404F::new())) },
-    ModuleDef { id: "M418", name: "Crossover", year: 2026, category: "MONITORING", make: || Box::new(repo_modules::M418(wbs_crossover::M418::new())) },
-    ModuleDef { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
-    ModuleDef { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
-    ModuleDef { id: "M465M", name: "Mono Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::mono_plate()) },
-    ModuleDef { id: "M465T", name: "Stereo Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::stereo_plate()) },
-    ModuleDef { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
-    ModuleDef { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
-    ModuleDef { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
-    ModuleDef { id: "M467E", name: "Expander", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M467E(wbs_expander::M467E::new())) },
-    ModuleDef { id: "M466R", name: "RMS Limiter", year: 2026, category: "LEVEL", make: || Box::new(repo_modules::M466R(wbs_rms_limiter::M466R::new())) },
-    ModuleDef { id: "M426", name: "Pitch Shifter", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M426(wbs_pitch_shifter::M426::new())) },
-    ModuleDef { id: "M465E", name: "Multi-tap Echo", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M465E(wbs_multi_tap_echo::M465E::new())) },
-    ModuleDef { id: "M427", name: "Flanger", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M427(wbs_flanger::M427::new())) },
-    ModuleDef { id: "M428", name: "Frequency Shifter", year: 2026, category: "REVERB", make: || Box::new(repo_modules::M428(wbs_frequency_shifter::M428::new())) },
-    ModuleDef { id: "CM-14", name: "Real-time Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM14(wbs_rta::CM14::new())) },
-    ModuleDef { id: "CM-15", name: "Transfer Function Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repo_modules::CM15(wbs_transfer_function::CM15::new())) },
+pub const MODULES: &[ModuleDefinition] = &[
+    ModuleDefinition { id: "M404", name: "Hi-Lo Pass Equalizer", year: 1968, category: "FILTERS", make: || Box::new(filters::M404Insert::default()) },
+    ModuleDefinition { id: "M464", name: "High Pass Low Pass Filter", year: 1976, category: "FILTERS", make: || Box::new(filters::M464Insert::default()) },
+    ModuleDefinition { id: "M402B", name: "Effects Equalizer", year: 1970, category: "FILTERS", make: || Box::new(filters::M402BInsert::default()) },
+    ModuleDefinition { id: "M462", name: "Equalizer", year: 1974, category: "FILTERS", make: || Box::new(equalisers::M462Insert::default()) },
+    ModuleDefinition { id: "M462A", name: "Equalizer Module", year: 1976, category: "FILTERS", make: || Box::new(equalisers::M462AInsert::default()) },
+    ModuleDefinition { id: "M462B", name: "Parametric EQ", year: 1974, category: "FILTERS", make: || Box::new(equalisers::M462BInsert::default()) },
+    ModuleDefinition { id: "M466", name: "Compressor - Limiter", year: 1976, category: "DYNAMICS", make: || Box::new(m466::Insert::default()) },
+    ModuleDefinition { id: "M406B", name: "Compressor/Limiter", year: 1969, category: "DYNAMICS", make: || Box::new(m406b::Insert::default()) },
+    ModuleDefinition { id: "M467", name: "Noise Gate", year: 1976, category: "DYNAMICS", make: || Box::new(m467::Insert::default()) },
+    ModuleDefinition { id: "M466L", name: "Limiter", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::L)) },
+    ModuleDefinition { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::D)) },
+    ModuleDefinition { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::C)) },
+    ModuleDefinition { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
+    ModuleDefinition { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M425(wbs_m425::Trim::new())) },
+    ModuleDefinition { id: "M468S", name: "Channel Shuffler", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M468S(wbs_m468s::Shuffler::new())) },
+    ModuleDefinition { id: "M423", name: "Long Delay", year: 2026, category: "DELAY", make: || Box::new(repository_modules::M423(wbs_m423::LongDelay::new())) },
+    ModuleDefinition { id: "M464V", name: "Variable Filter", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M464V(wbs_variable_filter::M464V::new())) },
+    ModuleDefinition { id: "AEC-1", name: "Echo Canceller", year: 2026, category: "ECHO", make: || Box::new(aec::EchoCanceller::new()) },
+    ModuleDefinition { id: "CTC-1", name: "Crosstalk Canceller", year: 2026, category: "ECHO", make: || Box::new(ctc::Ctc::new()) },
+    ModuleDefinition { id: "M401F", name: "Feedback Suppressor", year: 2026, category: "ECHO", make: || Box::new(repository_modules::M401F(wbs_feedback_suppressor::M401F::new())) },
+    ModuleDefinition { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M417(wbs_ambient_compensator::M417::new())) },
+    ModuleDefinition { id: "M406L", name: "Leveler", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M406L(wbs_leveler::M406L::new())) },
+    ModuleDefinition { id: "M462P", name: "Parametric Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M462P(wbs_parametric_eq::M462P::new())) },
+    ModuleDefinition { id: "M402G", name: "Graphic Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M402G(wbs_graphic_eq::M402G::new())) },
+    ModuleDefinition { id: "M404F", name: "FIR Filter", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M404F(wbs_fir_filter::M404F::new())) },
+    ModuleDefinition { id: "M418", name: "Crossover", year: 2026, category: "MONITORING", make: || Box::new(repository_modules::M418(wbs_crossover::M418::new())) },
+    ModuleDefinition { id: "RBX30", name: "Stereo Spring Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::spring()) },
+    ModuleDefinition { id: "REMT", name: "Plate Reverb Remote", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::plate()) },
+    ModuleDefinition { id: "M465M", name: "Mono Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::mono_plate()) },
+    ModuleDefinition { id: "M465T", name: "Stereo Plate Reverb", year: 2026, category: "REVERB", make: || Box::new(reverb::Reverb::stereo_plate()) },
+    ModuleDefinition { id: "DLY-1K", name: "Delay 1 … 1000 ms", year: 2026, category: "REVERB", make: || Box::new(delay::Delay::new()) },
+    ModuleDefinition { id: "RMA-404", name: "Defective Module", year: 2026, category: "REVERB", make: || Box::new(rma404::Rma404::new()) },
+    ModuleDefinition { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
+    ModuleDefinition { id: "M467E", name: "Expander", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M467E(wbs_expander::M467E::new())) },
+    ModuleDefinition { id: "M466R", name: "RMS Limiter", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M466R(wbs_rms_limiter::M466R::new())) },
+    ModuleDefinition { id: "M426", name: "Pitch Shifter", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M426(wbs_pitch_shifter::M426::new())) },
+    ModuleDefinition { id: "M465E", name: "Multi-tap Echo", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M465E(wbs_multi_tap_echo::M465E::new())) },
+    ModuleDefinition { id: "M427", name: "Flanger", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M427(wbs_flanger::M427::new())) },
+    ModuleDefinition { id: "M428", name: "Frequency Shifter", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M428(wbs_frequency_shifter::M428::new())) },
+    ModuleDefinition { id: "CM-14", name: "Real-time Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repository_modules::CM14(wbs_rta::CM14::new())) },
+    ModuleDefinition { id: "CM-15", name: "Transfer Function Analyser", year: 2026, category: "ANALYZERS", make: || Box::new(repository_modules::CM15(wbs_transfer_function::CM15::new())) },
 ];
 
 /// Modules that were retired with nothing in their place: a saved one loads as nothing (the audio passes) and says so.
@@ -118,7 +118,7 @@ pub const RETIRED: &[(&str, &str)] = &[("M807", "redundant with the AUTOFADER (P
 
 /// The modules as JSON: `id`, `name`, `year`, `category` of each.
 pub fn modules_json() -> Value {
-    Value::Array(MODULES.iter().map(|m| json!({"id": m.id, "name": m.name, "year": m.year, "category": m.category})).collect())
+    Value::Array(MODULES.iter().map(|module| json!({"id": module.id, "name": module.name, "year": module.year, "category": module.category})).collect())
 }
 
 /// One module in a chain: its id, whether it is on, and its DSP.
@@ -134,19 +134,19 @@ impl Insert {
         // The M466P Peak Limiter, retired 2026-12-13|59 into the M466L (user: "this limiter should be retired and
         // consolidated with the M466L"): a saved M466P loads as an M466L in TRUE PEAK, its settings by the same names.
         if module.eq_ignore_ascii_case("M466P") {
-            return Some(Insert { module: "M466L", on: true, dsp: Box::new(Pre::new(Box::new(m466parts::M466Part::true_peak()))) });
+            return Some(Insert { module: "M466L", on: true, dsp: Box::new(Preamp::new(Box::new(m466parts::M466Part::true_peak()))) });
         }
-        let d = MODULES.iter().find(|m| m.id.eq_ignore_ascii_case(module))?;
-        Some(Insert { module: d.id, on: true, dsp: Box::new(Pre::new((d.make)())) })
+        let definition = MODULES.iter().find(|candidate| candidate.id.eq_ignore_ascii_case(module))?;
+        Some(Insert { module: definition.id, on: true, dsp: Box::new(Preamp::new((definition.make)())) })
     }
 
     /// The module as JSON: `module`, `on`, `settings`, and `meters` when asked.
     pub fn json(&self, meters: bool) -> Value {
-        let mut v = json!({"module": self.module, "on": self.on, "settings": self.dsp.settings()});
+        let mut insert_json = json!({"module": self.module, "on": self.on, "settings": self.dsp.settings()});
         if meters {
-            v["meters"] = self.dsp.meters();
+            insert_json["meters"] = self.dsp.meters();
         }
-        v
+        insert_json
     }
 }
 
@@ -161,17 +161,17 @@ pub type Change = String;
 
 impl Chains {
     pub fn new(slots: &[&str]) -> Chains {
-        Chains { slots: slots.iter().map(|s| s.to_string()).collect(), chains: BTreeMap::new() }
+        Chains { slots: slots.iter().map(|slot| slot.to_string()).collect(), chains: BTreeMap::new() }
     }
 
     pub fn active(&self, slot: &str) -> bool {
-        self.chains.get(slot).is_some_and(|v| v.iter().any(|i| i.on))
+        self.chains.get(slot).is_some_and(|chain| chain.iter().any(|insert| insert.on))
     }
 
-    pub fn process(&mut self, slot: &str, sample_rate: u32, chans: &mut [&mut [f32]]) {
+    pub fn process(&mut self, slot: &str, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if let Some(chain) = self.chains.get_mut(slot) {
-            for i in chain.iter_mut().filter(|i| i.on) {
-                i.dsp.process(sample_rate, chans);
+            for insert in chain.iter_mut().filter(|insert| insert.on) {
+                insert.dsp.process(sample_rate, channels);
             }
         }
     }
@@ -190,7 +190,7 @@ impl Chains {
             .slot_names()
             .into_iter()
             .map(|slot| {
-                let chain = self.chains.get(&slot).map(|v| v.iter().map(|i| i.json(true)).collect()).unwrap_or_else(Vec::new);
+                let chain = self.chains.get(&slot).map(|chain_inserts| chain_inserts.iter().map(|insert| insert.json(true)).collect()).unwrap_or_else(Vec::new);
                 (slot, Value::Array(chain))
             })
             .collect();
@@ -200,20 +200,20 @@ impl Chains {
     /// Every slot's meters only (cheap to poll).
     pub fn meters(&self) -> Value {
         let slots: Map<String, Value> =
-            self.chains.iter().map(|(k, v)| (k.clone(), Value::Array(v.iter().map(|i| i.dsp.meters()).collect()))).collect();
+            self.chains.iter().map(|(slot, chain)| (slot.clone(), Value::Array(chain.iter().map(|insert| insert.dsp.meters()).collect()))).collect();
         Value::Object(slots)
     }
 
     /// The chains without meters: what a host saves.
     pub fn save(&self) -> Value {
-        Value::Object(self.chains.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.clone(), Value::Array(v.iter().map(|i| i.json(false)).collect()))).collect())
+        Value::Object(self.chains.iter().filter(|(_, chain)| !chain.is_empty()).map(|(slot, chain)| (slot.clone(), Value::Array(chain.iter().map(|insert| insert.json(false)).collect()))).collect())
     }
 
     /// Chains as [`Chains::save`] wrote them; unknown modules and bad settings are skipped, a retired one (RETIRED)
     /// with a line on stderr.
     pub fn load(&mut self, saved: &Value) {
-        let Some(m) = saved.as_object() else { return };
-        for (slot, list) in m {
+        let Some(saved_chains) = saved.as_object() else { return };
+        for (slot, list) in saved_chains {
             if !self.slots.is_empty() && !self.slots.contains(slot) {
                 continue;
             }
@@ -221,18 +221,18 @@ impl Chains {
                 .as_array()
                 .into_iter()
                 .flatten()
-                .filter_map(|v| {
-                    let name = v.get("module")?.as_str()?;
+                .filter_map(|saved_insert| {
+                    let name = saved_insert.get("module")?.as_str()?;
                     if let Some((id, why)) = RETIRED.iter().find(|(id, _)| id.eq_ignore_ascii_case(name)) {
                         eprintln!("inserts: slot {slot}: the {id} was retired ({why}); it loads as nothing, the audio passes");
                         return None;
                     }
-                    let mut i = Insert::new(name)?;
-                    i.on = v.get("on").and_then(Value::as_bool).unwrap_or(true);
-                    if let Some(Value::Object(s)) = v.get("settings") {
-                        let _ = i.dsp.set(s);
+                    let mut insert = Insert::new(name)?;
+                    insert.on = saved_insert.get("on").and_then(Value::as_bool).unwrap_or(true);
+                    if let Some(Value::Object(settings)) = saved_insert.get("settings") {
+                        let _ = insert.dsp.set(settings);
                     }
-                    Some(i)
+                    Some(insert)
                 })
                 .collect();
             self.chains.insert(slot.clone(), chain);
@@ -240,124 +240,124 @@ impl Chains {
     }
 
     /// Applies one command (the grammar above). Returns what changed, in words.
-    pub fn post(&mut self, d: &Map<String, Value>) -> Result<Change, String> {
-        let slot = match d.get("slot") {
-            Some(Value::String(s)) => s.clone(),
-            Some(Value::Number(n)) => n.to_string(),
+    pub fn post(&mut self, command: &Map<String, Value>) -> Result<Change, String> {
+        let slot = match command.get("slot") {
+            Some(Value::String(slot_name)) => slot_name.clone(),
+            Some(Value::Number(number)) => number.to_string(),
             _ => String::new(),
         };
         if slot.is_empty() || (!self.slots.is_empty() && !self.slots.contains(&slot)) {
             return Err(format!("slot must be one of {}, not '{slot}'", self.slots.join(", ")));
         }
         let chain = self.chains.entry(slot.clone()).or_default();
-        if let Some(add) = d.get("add").and_then(Value::as_str) {
-            let ins = Insert::new(add).ok_or_else(|| format!("no module '{add}' (have {})", MODULES.iter().map(|m| m.id).collect::<Vec<_>>().join(", ")))?;
-            let what = format!("{slot}: {} inserted at position {}", ins.module, chain.len() + 1);
-            chain.push(ins);
+        if let Some(add) = command.get("add").and_then(Value::as_str) {
+            let insert = Insert::new(add).ok_or_else(|| format!("no module '{add}' (have {})", MODULES.iter().map(|module| module.id).collect::<Vec<_>>().join(", ")))?;
+            let what = format!("{slot}: {} inserted at position {}", insert.module, chain.len() + 1);
+            chain.push(insert);
             return Ok(what);
         }
-        let idx = d.get("index").and_then(Value::as_u64).ok_or("index is missing")? as usize;
-        if idx >= chain.len() {
-            return Err(format!("{slot} has {} insert(s); there is no index {idx}", chain.len()));
+        let index = command.get("index").and_then(Value::as_u64).ok_or("index is missing")? as usize;
+        if index >= chain.len() {
+            return Err(format!("{slot} has {} insert(s); there is no index {index}", chain.len()));
         }
-        if d.get("remove").and_then(Value::as_bool).unwrap_or(false) {
-            let gone = chain.remove(idx);
+        if command.get("remove").and_then(Value::as_bool).unwrap_or(false) {
+            let gone = chain.remove(index);
             return Ok(format!("{slot}: {} removed", gone.module));
         }
         let mut what = Vec::new();
-        if let Some(to) = d.get("move").and_then(Value::as_u64) {
+        if let Some(to) = command.get("move").and_then(Value::as_u64) {
             let to = (to as usize).min(chain.len() - 1);
-            let i = chain.remove(idx);
-            what.push(format!("{} moved to position {}", i.module, to + 1));
-            chain.insert(to, i);
+            let moved = chain.remove(index);
+            what.push(format!("{} moved to position {}", moved.module, to + 1));
+            chain.insert(to, moved);
             return Ok(format!("{slot}: {}", what.join(", ")));
         }
-        if let Some(on) = d.get("on").and_then(Value::as_bool) {
-            chain[idx].on = on;
-            what.push(format!("{} switched {}", chain[idx].module, if on { "in" } else { "out" }));
+        if let Some(on) = command.get("on").and_then(Value::as_bool) {
+            chain[index].on = on;
+            what.push(format!("{} switched {}", chain[index].module, if on { "in" } else { "out" }));
         }
-        if let Some(Value::Object(ch)) = d.get("settings") {
-            chain[idx].dsp.set(ch).map_err(|e| format!("{slot}: {}: {e}", chain[idx].module))?;
-            what.push(format!("{} set {}", chain[idx].module, Value::Object(ch.clone())));
+        if let Some(Value::Object(changes)) = command.get("settings") {
+            chain[index].dsp.set(changes).map_err(|error| format!("{slot}: {}: {error}", chain[index].module))?;
+            what.push(format!("{} set {}", chain[index].module, Value::Object(changes.clone())));
         }
         Ok(format!("{slot}: {}", what.join(", ")))
     }
 }
 
-fn num(k: &str, v: &Value, lo: f32, hi: f32) -> Result<f32, String> {
-    let x = v.as_f64().ok_or_else(|| format!("{k} must be a number"))? as f32;
-    if !(lo..=hi).contains(&x) {
-        return Err(format!("{k} {x} is outside {lo} … {hi}"));
+fn number_setting(key: &str, value: &Value, low: f32, high: f32) -> Result<f32, String> {
+    let number = value.as_f64().ok_or_else(|| format!("{key} must be a number"))? as f32;
+    if !(low..=high).contains(&number) {
+        return Err(format!("{key} {number} is outside {low} … {high}"));
     }
-    Ok(x)
+    Ok(number)
 }
 
-/// The preamp in front of every module and the trim after it (user, 2026-12-04: "the deep deep settings … pre amp
+/// The preamp in front of every module and the trim after it (user, 2026-12-04: "the deep deep settings … preamplifier
 /// with gain and overdrive"; 2026-12-06: "two drives, input drive and output drive"): GAIN into the module, DRIVE IN
 /// a soft clip (tanh(k·x) / tanh(k), k = 10 × drive: none at 0, its full-scale peak kept) before it, DRIVE OUT the same
-/// soft clip after it, then OUTPUT. At their defaults (0 dB, 0 %, 0 %, 0 dB) the audio is untouched. Its settings sit
+/// soft clip after it, then OUTPUT. At their defaults (0 decibels, 0 %, 0 %, 0 decibels) the audio is untouched. Its settings sit
 /// beside the module's own: `pre_gain_db` −20 … +40, `pre_drive` 0 … 100, `out_drive` 0 … 100, `out_db` −20 … +20.
-pub struct Pre {
+pub struct Preamp {
     inner: Box<dyn Dsp>,
-    gain_db: f32,
+    gain_decibels: f32,
     drive: f32,
-    out_drive: f32,
-    out_db: f32,
+    output_drive: f32,
+    output_decibels: f32,
 }
 
-const PRE_KEYS: [&str; 4] = ["pre_gain_db", "pre_drive", "out_drive", "out_db"];
+const PREAMP_KEYS: [&str; 4] = ["pre_gain_db", "pre_drive", "out_drive", "out_db"];
 
 /// the soft clip both drives use: tanh(k·x) / tanh(k), k = drive % / 10 (none at 0)
-fn soft_clip(chans: &mut [&mut [f32]], gain: f32, drive: f32) {
-    let k = drive / 10.0;
-    let norm = if k > 0.0 { 1.0 / k.tanh() } else { 1.0 };
-    for c in chans.iter_mut() {
-        for x in c.iter_mut() {
-            let y = *x * gain;
-            *x = if k > 0.0 { (k * y).tanh() * norm } else { y };
+fn soft_clip(channels: &mut [&mut [f32]], gain: f32, drive: f32) {
+    let steepness = drive / 10.0;
+    let normaliser = if steepness > 0.0 { 1.0 / steepness.tanh() } else { 1.0 };
+    for channel in channels.iter_mut() {
+        for sample in channel.iter_mut() {
+            let gained = *sample * gain;
+            *sample = if steepness > 0.0 { (steepness * gained).tanh() * normaliser } else { gained };
         }
     }
 }
 
-impl Pre {
-    pub fn new(inner: Box<dyn Dsp>) -> Pre {
-        Pre { inner, gain_db: 0.0, drive: 0.0, out_drive: 0.0, out_db: 0.0 }
+impl Preamp {
+    pub fn new(inner: Box<dyn Dsp>) -> Preamp {
+        Preamp { inner, gain_decibels: 0.0, drive: 0.0, output_drive: 0.0, output_decibels: 0.0 }
     }
 
-    fn front(&self, chans: &mut [&mut [f32]]) {
-        if self.gain_db == 0.0 && self.drive == 0.0 {
+    fn front(&self, channels: &mut [&mut [f32]]) {
+        if self.gain_decibels == 0.0 && self.drive == 0.0 {
             return;
         }
-        soft_clip(chans, 10f32.powf(self.gain_db / 20.0), self.drive);
+        soft_clip(channels, 10f32.powf(self.gain_decibels / 20.0), self.drive);
     }
 
-    fn back(&self, chans: &mut [&mut [f32]]) {
-        if self.out_db == 0.0 && self.out_drive == 0.0 {
+    fn back(&self, channels: &mut [&mut [f32]]) {
+        if self.output_decibels == 0.0 && self.output_drive == 0.0 {
             return;
         }
         // DRIVE OUT, then the OUTPUT trim
-        soft_clip(chans, 1.0, self.out_drive);
-        let g = 10f32.powf(self.out_db / 20.0);
-        if g != 1.0 {
-            for c in chans.iter_mut() {
-                for x in c.iter_mut() {
-                    *x *= g;
+        soft_clip(channels, 1.0, self.output_drive);
+        let gain = 10f32.powf(self.output_decibels / 20.0);
+        if gain != 1.0 {
+            for channel in channels.iter_mut() {
+                for sample in channel.iter_mut() {
+                    *sample *= gain;
                 }
             }
         }
     }
 }
 
-impl Dsp for Pre {
-    fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
-        self.front(chans);
-        self.inner.process(sample_rate, chans);
-        self.back(chans);
+impl Dsp for Preamp {
+    fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
+        self.front(channels);
+        self.inner.process(sample_rate, channels);
+        self.back(channels);
     }
-    fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
-        self.front(chans);
-        self.inner.process_keyed(sample_rate, chans, key);
-        self.back(chans);
+    fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], key: &[&[f32]]) {
+        self.front(channels);
+        self.inner.process_keyed(sample_rate, channels, key);
+        self.back(channels);
     }
     fn keyed(&self) -> bool {
         self.inner.keyed()
@@ -366,41 +366,41 @@ impl Dsp for Pre {
         self.inner.ways()
     }
     /// The preamp on the input, the module's split, the output stage on each way.
-    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outs: &mut Vec<Vec<Vec<f32>>>) {
-        let mut pre: Vec<Vec<f32>> = input.iter().map(|c| c.to_vec()).collect();
-        let mut sl: Vec<&mut [f32]> = pre.iter_mut().map(|c| c.as_mut_slice()).collect();
-        self.front(&mut sl);
-        let refs: Vec<&[f32]> = pre.iter().map(|c| c.as_slice()).collect();
-        self.inner.split(sample_rate, &refs, outs);
-        for o in outs.iter_mut() {
-            let mut sl: Vec<&mut [f32]> = o.iter_mut().map(|c| c.as_mut_slice()).collect();
-            self.back(&mut sl);
+    fn split(&mut self, sample_rate: u32, input: &[&[f32]], outputs: &mut Vec<Vec<Vec<f32>>>) {
+        let mut preamp_output: Vec<Vec<f32>> = input.iter().map(|channel| channel.to_vec()).collect();
+        let mut slices: Vec<&mut [f32]> = preamp_output.iter_mut().map(|channel| channel.as_mut_slice()).collect();
+        self.front(&mut slices);
+        let inputs: Vec<&[f32]> = preamp_output.iter().map(|channel| channel.as_slice()).collect();
+        self.inner.split(sample_rate, &inputs, outputs);
+        for output in outputs.iter_mut() {
+            let mut slices: Vec<&mut [f32]> = output.iter_mut().map(|channel| channel.as_mut_slice()).collect();
+            self.back(&mut slices);
         }
     }
     fn settings(&self) -> Value {
-        let mut v = self.inner.settings();
-        if let Value::Object(m) = &mut v {
-            m.insert("pre_gain_db".into(), json!(self.gain_db));
-            m.insert("pre_drive".into(), json!(self.drive));
-            m.insert("out_drive".into(), json!(self.out_drive));
-            m.insert("out_db".into(), json!(self.out_db));
+        let mut settings = self.inner.settings();
+        if let Value::Object(object) = &mut settings {
+            object.insert("pre_gain_db".into(), json!(self.gain_decibels));
+            object.insert("pre_drive".into(), json!(self.drive));
+            object.insert("out_drive".into(), json!(self.output_drive));
+            object.insert("out_db".into(), json!(self.output_decibels));
         }
-        v
+        settings
     }
-    fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+    fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
         // the preamp's own first (checked before anything changes), the rest to the module
-        let gain = c.get("pre_gain_db").map(|v| num("pre_gain_db", v, -20.0, 40.0)).transpose()?;
-        let drive = c.get("pre_drive").map(|v| num("pre_drive", v, 0.0, 100.0)).transpose()?;
-        let out_drive = c.get("out_drive").map(|v| num("out_drive", v, 0.0, 100.0)).transpose()?;
-        let out = c.get("out_db").map(|v| num("out_db", v, -20.0, 20.0)).transpose()?;
-        let rest: Map<String, Value> = c.iter().filter(|(k, _)| !PRE_KEYS.contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let gain = changes.get("pre_gain_db").map(|value| number_setting("pre_gain_db", value, -20.0, 40.0)).transpose()?;
+        let drive = changes.get("pre_drive").map(|value| number_setting("pre_drive", value, 0.0, 100.0)).transpose()?;
+        let out_drive = changes.get("out_drive").map(|value| number_setting("out_drive", value, 0.0, 100.0)).transpose()?;
+        let output = changes.get("out_db").map(|value| number_setting("out_db", value, -20.0, 20.0)).transpose()?;
+        let rest: Map<String, Value> = changes.iter().filter(|(key, _)| !PREAMP_KEYS.contains(&key.as_str())).map(|(key, value)| (key.clone(), value.clone())).collect();
         if !rest.is_empty() {
             self.inner.set(&rest)?;
         }
-        if let Some(g) = gain { self.gain_db = g; }
-        if let Some(d) = drive { self.drive = d; }
-        if let Some(d) = out_drive { self.out_drive = d; }
-        if let Some(o) = out { self.out_db = o; }
+        if let Some(gain_decibels) = gain { self.gain_decibels = gain_decibels; }
+        if let Some(drive) = drive { self.drive = drive; }
+        if let Some(drive) = out_drive { self.output_drive = drive; }
+        if let Some(output_decibels) = output { self.output_decibels = output_decibels; }
         Ok(())
     }
     fn meters(&self) -> Value {
@@ -408,19 +408,19 @@ impl Dsp for Pre {
     }
 }
 
-fn flag(k: &str, v: &Value) -> Result<bool, String> {
-    v.as_bool().ok_or_else(|| format!("{k} must be true or false"))
+fn flag_setting(key: &str, value: &Value) -> Result<bool, String> {
+    value.as_bool().ok_or_else(|| format!("{key} must be true or false"))
 }
 
-/// The wrapper every module shares: the rate follows the host, the chans go straight through.
+/// The wrapper every module shares: the rate follows the host, the channels go straight through.
 macro_rules! rate_and_process {
     () => {
-        fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
+        fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
             if sample_rate != self.rate && sample_rate > 0 {
                 self.rate = sample_rate;
                 self.dsp.set_sample_rate(sample_rate as f32);
             }
-            self.dsp.process(chans);
+            self.dsp.process(channels);
         }
     };
 }
@@ -434,7 +434,7 @@ mod ctc;
 pub mod xtc;
 /// M465S spring and M465P plate reverb (ids RBX30, REMT).
 mod reverb;
-/// M423K delay, 1 … 1000 ms (id DLY-1K).
+/// M423K delay, 1 … 1000 milliseconds (id DLY-1K).
 mod delay;
 /// M400F defective module (id RMA-404).
 mod rma404;
@@ -443,12 +443,12 @@ pub mod sonic;
 mod m466parts;
 /// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).
 pub mod truepeak;
-/// The modules whose DSP is in their own repo (M425 Trim.WBSps.ca …).
-mod repo_modules;
+/// The modules whose DSP is in their own repository (M425 Trim.WBSps.ca …).
+mod repository_modules;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
 mod m466 {
-    use super::{flag, num, Dsp};
+    use super::{flag_setting, number_setting, Dsp};
     use serde_json::{json, Map, Value};
     use wbs_m466::dsp::M466;
 
@@ -468,12 +468,12 @@ mod m466 {
 
         /// KEY (XTM.WBSps.ca#133): the detector hears the KEY, the gain element works on the programme. Why: a music
         /// bed compressed by the presenter's voice, a compressor keyed from a clean feed.
-        fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+        fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], key: &[&[f32]]) {
             if sample_rate != self.rate && sample_rate > 0 {
                 self.rate = sample_rate;
                 self.dsp.set_sample_rate(sample_rate as f32);
             }
-            self.dsp.process_keyed(chans, key);
+            self.dsp.process_keyed(channels, key);
         }
 
         fn keyed(&self) -> bool {
@@ -481,53 +481,53 @@ mod m466 {
         }
 
         fn settings(&self) -> Value {
-            let s = self.dsp.settings();
+            let settings = self.dsp.settings();
             json!({
-                "insert": s.insert, "comp": s.comp, "lim": s.lim, "de_ess": s.de_ess, "meter_vu": s.meter_vu,
-                "sens_db": s.sens_db, "comp_thld_db": s.comp_thld_db, "slope": s.slope, "comp_rls_s": s.comp_rls_s,
-                "lim_thld_db": s.lim_thld_db, "lim_rls_s": s.lim_rls_s, "ds_hz": s.ds_hz,
-                "comp_att_ms": s.comp_att_ms, "knee_db": s.knee_db,
+                "insert": settings.insert, "comp": settings.comp, "lim": settings.lim, "de_ess": settings.de_ess, "meter_vu": settings.meter_vu,
+                "sens_db": settings.sens_db, "comp_thld_db": settings.comp_thld_db, "slope": settings.slope, "comp_rls_s": settings.comp_rls_s,
+                "lim_thld_db": settings.lim_thld_db, "lim_rls_s": settings.lim_rls_s, "ds_hz": settings.ds_hz,
+                "comp_att_ms": settings.comp_att_ms, "knee_db": settings.knee_db,
             })
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "insert" => s.insert = flag(k, v)?,
-                    "comp" => s.comp = flag(k, v)?,
-                    "lim" => s.lim = flag(k, v)?,
-                    "de_ess" => s.de_ess = flag(k, v)?,
-                    "meter_vu" => s.meter_vu = flag(k, v)?,
-                    "sens_db" => s.sens_db = num(k, v, -8.0, 10.0)?,
-                    "comp_thld_db" => s.comp_thld_db = num(k, v, -20.0, 0.0)?,
-                    "slope" => s.slope = num(k, v, 1.5, 10.0)?,
-                    "comp_rls_s" => s.comp_rls_s = num(k, v, 0.1, 5.0)?,
-                    "lim_thld_db" => s.lim_thld_db = num(k, v, 0.0, 20.0)?,
-                    "lim_rls_s" => s.lim_rls_s = num(k, v, 0.1, 5.0)?,
-                    "ds_hz" => s.ds_hz = num(k, v, 1000.0, 8000.0)?,
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "insert" => settings.insert = flag_setting(key, value)?,
+                    "comp" => settings.comp = flag_setting(key, value)?,
+                    "lim" => settings.lim = flag_setting(key, value)?,
+                    "de_ess" => settings.de_ess = flag_setting(key, value)?,
+                    "meter_vu" => settings.meter_vu = flag_setting(key, value)?,
+                    "sens_db" => settings.sens_db = number_setting(key, value, -8.0, 10.0)?,
+                    "comp_thld_db" => settings.comp_thld_db = number_setting(key, value, -20.0, 0.0)?,
+                    "slope" => settings.slope = number_setting(key, value, 1.5, 10.0)?,
+                    "comp_rls_s" => settings.comp_rls_s = number_setting(key, value, 0.1, 5.0)?,
+                    "lim_thld_db" => settings.lim_thld_db = number_setting(key, value, 0.0, 20.0)?,
+                    "lim_rls_s" => settings.lim_rls_s = number_setting(key, value, 0.1, 5.0)?,
+                    "ds_hz" => settings.ds_hz = number_setting(key, value, 1000.0, 8000.0)?,
                     // the deep settings (the XTM's, not on the panel)
-                    "comp_att_ms" => s.comp_att_ms = num(k, v, 0.1, 100.0)?,
-                    "knee_db" => s.knee_db = num(k, v, 0.0, 20.0)?,
-                    _ => return Err(format!("M466 has no control '{k}'")),
+                    "comp_att_ms" => settings.comp_att_ms = number_setting(key, value, 0.1, 100.0)?,
+                    "knee_db" => settings.knee_db = number_setting(key, value, 0.0, 20.0)?,
+                    _ => return Err(format!("M466 has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
         fn meters(&self) -> Value {
-            let m = self.dsp.meters;
-            json!({"comp_gr_db": m.comp_gr_db, "lim_gr_db": m.lim_gr_db, "led6": m.led6, "led12": m.led12,
-                   "comp_led": m.comp_led, "lim_led": m.lim_led, "out_dbfs": m.out_dbfs})
+            let meters = self.dsp.meters;
+            json!({"comp_gr_db": meters.comp_gr_db, "lim_gr_db": meters.lim_gr_db, "led6": meters.led6, "led12": meters.led12,
+                   "comp_led": meters.comp_led, "lim_led": meters.lim_led, "out_dbfs": meters.out_dbfs})
         }
     }
 }
 
 /// M406B Compressor/Limiter (MODULES.DYNAMICS.M406B): switch positions (THRESHOLD 0 … 10 = +8 … −12 dBm, COMPRESSION
-/// 0 … 4 = 2, 3, 5, 10:1, L, RECOVERY 0 … 4 = ¼ … 5 s, DE-ESS 0 … 4 = 0 … 8 dB); what they mean is read only.
+/// 0 … 4 = 2, 3, 5, 10:1, L, RECOVERY 0 … 4 = ¼ … 5 s, DE-ESS 0 … 4 = 0 … 8 decibels); what they mean is read only.
 mod m406b {
-    use super::{flag, num, Dsp};
+    use super::{flag_setting, number_setting, Dsp};
     use serde_json::{json, Map, Value};
     use wbs_m406b::dsp::{DE_ESS_DB, M406B, RECOVERY_S, SLOPES, THRESHOLD_DBM};
 
@@ -546,44 +546,44 @@ mod m406b {
         rate_and_process!();
 
         fn settings(&self) -> Value {
-            let s = self.dsp.settings();
-            json!({"insert": s.insert, "threshold": s.threshold, "slope": s.slope, "meter_vu": s.meter_vu,
-                "recovery": s.recovery, "de_ess": s.de_ess,
-                "threshold_dbm": THRESHOLD_DBM[s.threshold], "ratio": SLOPES[s.slope], "recovery_s": RECOVERY_S[s.recovery],
-                "de_ess_db": DE_ESS_DB[s.de_ess]})
+            let settings = self.dsp.settings();
+            json!({"insert": settings.insert, "threshold": settings.threshold, "slope": settings.slope, "meter_vu": settings.meter_vu,
+                "recovery": settings.recovery, "de_ess": settings.de_ess,
+                "threshold_dbm": THRESHOLD_DBM[settings.threshold], "ratio": SLOPES[settings.slope], "recovery_s": RECOVERY_S[settings.recovery],
+                "de_ess_db": DE_ESS_DB[settings.de_ess]})
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "insert" => s.insert = flag(k, v)?,
-                    "meter_vu" => s.meter_vu = flag(k, v)?,
-                    "threshold" => s.threshold = num(k, v, 0.0, 10.0)? as usize,
-                    "slope" => s.slope = num(k, v, 0.0, 4.0)? as usize,
-                    "recovery" => s.recovery = num(k, v, 0.0, 4.0)? as usize,
-                    "de_ess" => s.de_ess = num(k, v, 0.0, 4.0)? as usize,
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "insert" => settings.insert = flag_setting(key, value)?,
+                    "meter_vu" => settings.meter_vu = flag_setting(key, value)?,
+                    "threshold" => settings.threshold = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "slope" => settings.slope = number_setting(key, value, 0.0, 4.0)? as usize,
+                    "recovery" => settings.recovery = number_setting(key, value, 0.0, 4.0)? as usize,
+                    "de_ess" => settings.de_ess = number_setting(key, value, 0.0, 4.0)? as usize,
                     "threshold_dbm" | "ratio" | "recovery_s" | "de_ess_db" => {} // read only
-                    _ => return Err(format!("M406B has no control '{k}'")),
+                    _ => return Err(format!("M406B has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
         fn meters(&self) -> Value {
-            let m = self.dsp.meters;
-            // "vu": what the M406M meter beside it reads, as its VU / GR key says: the output (0 VU = −20 dBFS),
-            // or the gain reduction (0 = none, down the scale as it compresses); "comp": compressing 1 dB or more
-            let vu = if self.dsp.settings().meter_vu { m.out_dbfs + 20.0 } else { -m.gr_db };
-            json!({"gr_db": m.gr_db, "lamp": m.lamp, "out_dbfs": m.out_dbfs, "vu": vu, "comp": m.lamp && m.gr_db >= 1.0})
+            let meters = self.dsp.meters;
+            // "vu": what the M406M meter beside it reads, as its VU (Volume Unit) / gain reduction key says: the output (0 VU = −20 decibels relative to full scale),
+            // or the gain reduction (0 = none, down the scale as it compresses); "comp": compressing 1 decibels or more
+            let needle = if self.dsp.settings().meter_vu { meters.out_dbfs + 20.0 } else { -meters.gr_db };
+            json!({"gr_db": meters.gr_db, "lamp": meters.lamp, "out_dbfs": meters.out_dbfs, "vu": needle, "comp": meters.lamp && meters.gr_db >= 1.0})
         }
     }
 }
 
 /// M467 Noise Gate (MODULES.DYNAMICS.M467).
 mod m467 {
-    use super::{flag, num, Dsp};
+    use super::{flag_setting, number_setting, Dsp};
     use serde_json::{json, Map, Value};
     use wbs_m467::dsp::M467;
 
@@ -601,12 +601,12 @@ mod m467 {
     impl Dsp for Insert {
         rate_and_process!();
 
-        fn process_keyed(&mut self, sample_rate: u32, chans: &mut [&mut [f32]], key: &[&[f32]]) {
+        fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], key: &[&[f32]]) {
             if sample_rate != self.rate && sample_rate > 0 {
                 self.rate = sample_rate;
                 self.dsp.set_sample_rate(sample_rate as f32);
             }
-            self.dsp.process_keyed(chans, key);
+            self.dsp.process_keyed(channels, key);
         }
 
         fn keyed(&self) -> bool {
@@ -614,41 +614,41 @@ mod m467 {
         }
 
         fn settings(&self) -> Value {
-            let s = self.dsp.settings();
-            json!({"gate": s.gate, "thld_db": s.thld_db, "atten_db": s.atten_db, "rls_s": s.rls_s, "fast": s.fast, "comp_tie": s.comp_tie,
-                   "attack_ms": s.attack_ms, "hold_ms": s.hold_ms})
+            let settings = self.dsp.settings();
+            json!({"gate": settings.gate, "thld_db": settings.thld_db, "atten_db": settings.atten_db, "rls_s": settings.rls_s, "fast": settings.fast, "comp_tie": settings.comp_tie,
+                   "attack_ms": settings.attack_ms, "hold_ms": settings.hold_ms})
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "gate" => s.gate = flag(k, v)?,
-                    "fast" => s.fast = flag(k, v)?,
-                    "thld_db" => s.thld_db = num(k, v, -50.0, 0.0)?,
-                    "atten_db" => s.atten_db = num(k, v, 0.0, 50.0)?,
-                    "rls_s" => s.rls_s = num(k, v, 0.1, 5.0)?,
-                    "comp_tie" => s.comp_tie = num(k, v, 0.0, 2.0)? as u8,
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "gate" => settings.gate = flag_setting(key, value)?,
+                    "fast" => settings.fast = flag_setting(key, value)?,
+                    "thld_db" => settings.thld_db = number_setting(key, value, -50.0, 0.0)?,
+                    "atten_db" => settings.atten_db = number_setting(key, value, 0.0, 50.0)?,
+                    "rls_s" => settings.rls_s = number_setting(key, value, 0.1, 5.0)?,
+                    "comp_tie" => settings.comp_tie = number_setting(key, value, 0.0, 2.0)? as u8,
                     // the deep settings (the XTM's, not on the panel)
-                    "attack_ms" => s.attack_ms = num(k, v, 0.05, 50.0)?,
-                    "hold_ms" => s.hold_ms = num(k, v, 0.0, 2000.0)?,
-                    _ => return Err(format!("M467 has no control '{k}'")),
+                    "attack_ms" => settings.attack_ms = number_setting(key, value, 0.05, 50.0)?,
+                    "hold_ms" => settings.hold_ms = number_setting(key, value, 0.0, 2000.0)?,
+                    _ => return Err(format!("M467 has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
         fn meters(&self) -> Value {
-            let m = self.dsp.meters;
-            json!({"open": m.open, "atten_db": m.atten_db, "vu": m.vu})
+            let meters = self.dsp.meters;
+            json!({"open": meters.open, "atten_db": meters.atten_db, "vu": meters.vu})
         }
     }
 }
 
 /// The M464 and M404 cut filters and the M402B (MODULES.FILTERS.M464, M404, M402B): switch positions.
 mod filters {
-    use super::{flag, num, Dsp};
+    use super::{flag_setting, number_setting, Dsp};
     use serde_json::{json, Map, Value};
 
     pub struct M464Insert {
@@ -666,23 +666,23 @@ mod filters {
         rate_and_process!();
 
         fn settings(&self) -> Value {
-            let s = self.dsp.settings();
-            json!({"lf_in": s.lf_in, "lf": s.lf, "hf_in": s.hf_in, "hf": s.hf, "lf_hz": wbs_m464::dsp::LF_HZ[s.lf], "hf_hz": wbs_m464::dsp::HF_HZ[s.hf]})
+            let settings = self.dsp.settings();
+            json!({"lf_in": settings.lf_in, "lf": settings.lf, "hf_in": settings.hf_in, "hf": settings.hf, "lf_hz": wbs_m464::dsp::LF_HZ[settings.lf], "hf_hz": wbs_m464::dsp::HF_HZ[settings.hf]})
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "lf_in" => s.lf_in = flag(k, v)?,
-                    "hf_in" => s.hf_in = flag(k, v)?,
-                    "lf" => s.lf = num(k, v, 0.0, 10.0)? as usize,
-                    "hf" => s.hf = num(k, v, 0.0, 10.0)? as usize,
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "lf_in" => settings.lf_in = flag_setting(key, value)?,
+                    "hf_in" => settings.hf_in = flag_setting(key, value)?,
+                    "lf" => settings.lf = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "hf" => settings.hf = number_setting(key, value, 0.0, 10.0)? as usize,
                     "lf_hz" | "hf_hz" => {} // read only: what the position is
-                    _ => return Err(format!("M464 has no control '{k}'")),
+                    _ => return Err(format!("M464 has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
@@ -691,8 +691,8 @@ mod filters {
         }
     }
 
-    /// The M402B Effects Equalizer: HF, PRES and LF switches (0 … 10, 5 = 0 dB), the PRES and LF bar knobs (0 … 4,
-    /// LF 4 = OFF) and LF CUT; the dB and Hz each position means are read only.
+    /// The M402B Effects Equalizer: HF, PRES and LF switches (0 … 10, 5 = 0 decibels), the PRES and LF bar knobs (0 … 4,
+    /// LF 4 = OFF) and LF CUT; the decibels and hertz each position means are read only.
     pub struct M402BInsert {
         rate: u32,
         dsp: wbs_m402b::dsp::M402B,
@@ -709,27 +709,27 @@ mod filters {
 
         fn settings(&self) -> Value {
             use wbs_m402b::dsp::{HF_LF_DB, LF_HZ, LF_OFF, PRES_DB, PRES_HZ};
-            let s = self.dsp.settings();
-            json!({"hf": s.hf, "pres": s.pres, "pres_f": s.pres_f, "lf": s.lf, "lf_f": s.lf_f, "lf_cut": s.lf_cut,
-                "hf_db": HF_LF_DB[s.hf], "pres_db": PRES_DB[s.pres], "pres_hz": PRES_HZ[s.pres_f], "lf_db": HF_LF_DB[s.lf],
-                "lf_hz": if s.lf_f == LF_OFF { Value::Null } else { json!(LF_HZ[s.lf_f]) }})
+            let settings = self.dsp.settings();
+            json!({"hf": settings.hf, "pres": settings.pres, "pres_f": settings.pres_f, "lf": settings.lf, "lf_f": settings.lf_f, "lf_cut": settings.lf_cut,
+                "hf_db": HF_LF_DB[settings.hf], "pres_db": PRES_DB[settings.pres], "pres_hz": PRES_HZ[settings.pres_f], "lf_db": HF_LF_DB[settings.lf],
+                "lf_hz": if settings.lf_f == LF_OFF { Value::Null } else { json!(LF_HZ[settings.lf_f]) }})
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "hf" => s.hf = num(k, v, 0.0, 10.0)? as usize,
-                    "pres" => s.pres = num(k, v, 0.0, 10.0)? as usize,
-                    "pres_f" => s.pres_f = num(k, v, 0.0, 4.0)? as usize,
-                    "lf" => s.lf = num(k, v, 0.0, 10.0)? as usize,
-                    "lf_f" => s.lf_f = num(k, v, 0.0, 4.0)? as usize,
-                    "lf_cut" => s.lf_cut = flag(k, v)?,
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "hf" => settings.hf = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "pres" => settings.pres = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "pres_f" => settings.pres_f = number_setting(key, value, 0.0, 4.0)? as usize,
+                    "lf" => settings.lf = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "lf_f" => settings.lf_f = number_setting(key, value, 0.0, 4.0)? as usize,
+                    "lf_cut" => settings.lf_cut = flag_setting(key, value)?,
                     "hf_db" | "pres_db" | "pres_hz" | "lf_db" | "lf_hz" => {} // read only
-                    _ => return Err(format!("M402B has no control '{k}'")),
+                    _ => return Err(format!("M402B has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
@@ -754,36 +754,36 @@ mod filters {
 
         fn settings(&self) -> Value {
             use wbs_m404::dsp::{Mode, HF_HZ, LF_HZ};
-            let s = self.dsp.settings();
-            let mode = match s.mode {
+            let settings = self.dsp.settings();
+            let mode = match settings.mode {
                 Mode::Hi => "hi",
                 Mode::Both => "both",
                 Mode::Lo => "lo",
             };
-            json!({"eq_on": s.eq_on, "mode": mode, "lf": s.lf, "hf": s.hf, "lf_hz": LF_HZ[s.lf], "hf_hz": HF_HZ[s.hf]})
+            json!({"eq_on": settings.eq_on, "mode": mode, "lf": settings.lf, "hf": settings.hf, "lf_hz": LF_HZ[settings.lf], "hf_hz": HF_HZ[settings.hf]})
         }
 
-        fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+        fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
             use wbs_m404::dsp::Mode;
-            let mut s = self.dsp.settings();
-            for (k, v) in c {
-                match k.as_str() {
-                    "eq_on" => s.eq_on = flag(k, v)?,
+            let mut settings = self.dsp.settings();
+            for (key, value) in changes {
+                match key.as_str() {
+                    "eq_on" => settings.eq_on = flag_setting(key, value)?,
                     "mode" => {
-                        s.mode = match v.as_str() {
+                        settings.mode = match value.as_str() {
                             Some("hi") => Mode::Hi,
                             Some("both") => Mode::Both,
                             Some("lo") => Mode::Lo,
                             _ => return Err("mode must be hi, both or lo".into()),
                         }
                     }
-                    "lf" => s.lf = num(k, v, 0.0, 10.0)? as usize,
-                    "hf" => s.hf = num(k, v, 0.0, 10.0)? as usize,
+                    "lf" => settings.lf = number_setting(key, value, 0.0, 10.0)? as usize,
+                    "hf" => settings.hf = number_setting(key, value, 0.0, 10.0)? as usize,
                     "lf_hz" | "hf_hz" => {}
-                    _ => return Err(format!("M404 has no control '{k}'")),
+                    _ => return Err(format!("M404 has no control '{key}'")),
                 }
             }
-            self.dsp.set(s);
+            self.dsp.set(settings);
             Ok(())
         }
 
@@ -794,36 +794,36 @@ mod filters {
 }
 
 /// The M462 family equalisers (MODULES.FILTERS.M462, M462A, M462B).
-mod eqs {
-    use super::{flag, num, Dsp};
+mod equalisers {
+    use super::{flag_setting, number_setting, Dsp};
     use serde_json::{json, Map, Value};
 
     macro_rules! eq_insert {
-        ($Name:ident, $krate:ident, $Dsp:ident, $id:literal, { $($f:ident: $kind:ident $( ($lo:expr, $hi:expr) )?),* $(,)? }) => {
+        ($Name:ident, $crate_name:ident, $Processor:ident, $id:literal, { $($field:ident: $kind:ident $( ($low:expr, $high:expr) )?),* $(,)? }) => {
             pub struct $Name {
                 rate: u32,
-                dsp: $krate::dsp::$Dsp,
+                dsp: $crate_name::dsp::$Processor,
             }
             impl Default for $Name {
                 fn default() -> Self {
-                    $Name { rate: 48000, dsp: $krate::dsp::$Dsp::new(48000.0) }
+                    $Name { rate: 48000, dsp: $crate_name::dsp::$Processor::new(48000.0) }
                 }
             }
             impl Dsp for $Name {
                 rate_and_process!();
                 fn settings(&self) -> Value {
-                    let s = self.dsp.settings();
-                    json!({ $( stringify!($f): s.$f ),* })
+                    let settings = self.dsp.settings();
+                    json!({ $( stringify!($field): settings.$field ),* })
                 }
-                fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
-                    let mut s = self.dsp.settings();
-                    for (k, v) in c {
-                        match k.as_str() {
-                            $( stringify!($f) => eq_insert!(@set s.$f, k, v, $kind $( ($lo, $hi) )?), )*
-                            _ => return Err(format!("{} has no control '{k}'", $id)),
+                fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
+                    let mut settings = self.dsp.settings();
+                    for (key, value) in changes {
+                        match key.as_str() {
+                            $( stringify!($field) => eq_insert!(@set settings.$field, key, value, $kind $( ($low, $high) )?), )*
+                            _ => return Err(format!("{} has no control '{key}'", $id)),
                         }
                     }
-                    self.dsp.set(s);
+                    self.dsp.set(settings);
                     Ok(())
                 }
                 fn meters(&self) -> Value {
@@ -831,25 +831,25 @@ mod eqs {
                 }
             }
         };
-        (@set $dst:expr, $k:ident, $v:ident, flag) => { $dst = flag($k, $v)? };
-        (@set $dst:expr, $k:ident, $v:ident, num ($lo:expr, $hi:expr)) => { $dst = num($k, $v, $lo, $hi)? };
+        (@set $destination:expr, $key:ident, $value:ident, flag) => { $destination = flag_setting($key, $value)? };
+        (@set $destination:expr, $key:ident, $value:ident, number ($low:expr, $high:expr)) => { $destination = number_setting($key, $value, $low, $high)? };
     }
 
     eq_insert!(M462Insert, wbs_m462, M462, "M462", {
-        eq_in: flag, lf_bell: flag, lf_hz: num(25.0, 400.0), lf_gain_db: num(-15.0, 15.0),
-        mf_q_high: flag, mf_hz: num(400.0, 5400.0), mf_gain_db: num(-15.0, 15.0),
-        hf_bell: flag, hf_hz: num(1600.0, 24000.0), hf_gain_db: num(-15.0, 15.0),
+        eq_in: flag, lf_bell: flag, lf_hz: number(25.0, 400.0), lf_gain_db: number(-15.0, 15.0),
+        mf_q_high: flag, mf_hz: number(400.0, 5400.0), mf_gain_db: number(-15.0, 15.0),
+        hf_bell: flag, hf_hz: number(1600.0, 24000.0), hf_gain_db: number(-15.0, 15.0),
     });
     eq_insert!(M462AInsert, wbs_m462a, M462A, "M462A", {
-        eq_in: flag, lf_gain_db: num(-14.0, 14.0), lf_150: flag, lf_shelf: flag,
-        mid_hz: num(200.0, 7000.0), mid_q: num(0.6, 2.5), mid_gain_db: num(-14.0, 14.0),
-        hf_gain_db: num(-14.0, 14.0), hf_10k: flag, drive_pct: num(0.0, 100.0),
+        eq_in: flag, lf_gain_db: number(-14.0, 14.0), lf_150: flag, lf_shelf: flag,
+        mid_hz: number(200.0, 7000.0), mid_q: number(0.6, 2.5), mid_gain_db: number(-14.0, 14.0),
+        hf_gain_db: number(-14.0, 14.0), hf_10k: flag, drive_pct: number(0.0, 100.0),
     });
     eq_insert!(M462BInsert, wbs_m462b, M462B, "M462B", {
-        eq_in: flag, lf_hz: num(30.0, 400.0), lf_gain_db: num(-14.0, 14.0),
-        lmf_hz: num(150.0, 2000.0), lmf_q: num(0.5, 3.0), lmf_gain_db: num(-14.0, 14.0),
-        hmf_hz: num(800.0, 8000.0), hmf_q: num(0.5, 3.0), hmf_gain_db: num(-14.0, 14.0),
-        hf_hz: num(3000.0, 16000.0), hf_gain_db: num(-14.0, 14.0),
+        eq_in: flag, lf_hz: number(30.0, 400.0), lf_gain_db: number(-14.0, 14.0),
+        lmf_hz: number(150.0, 2000.0), lmf_q: number(0.5, 3.0), lmf_gain_db: number(-14.0, 14.0),
+        hmf_hz: number(800.0, 8000.0), hmf_q: number(0.5, 3.0), hmf_gain_db: number(-14.0, 14.0),
+        hf_hz: number(3000.0, 16000.0), hf_gain_db: number(-14.0, 14.0),
     });
 }
 
@@ -857,86 +857,86 @@ mod eqs {
 mod tests {
     use super::*;
 
-    fn p(c: &mut Chains, v: Value) -> Result<Change, String> {
-        c.post(v.as_object().unwrap())
+    fn post(chains: &mut Chains, command: Value) -> Result<Change, String> {
+        chains.post(command.as_object().unwrap())
     }
 
     /// A chain saved with the retired M807 loads without it: the audio passes, the other inserts stay.
     #[test]
     fn a_saved_m807_loads_as_nothing() {
-        let mut c = Chains::new(&[]);
-        c.load(&json!({"1": [{"module": "M807", "settings": {"go": true}}, {"module": "M425", "settings": {}}]}));
-        assert_eq!(c.chains["1"].iter().map(|i| i.module).collect::<Vec<_>>(), vec!["M425"]);
+        let mut chains = Chains::new(&[]);
+        chains.load(&json!({"1": [{"module": "M807", "settings": {"go": true}}, {"module": "M425", "settings": {}}]}));
+        assert_eq!(chains.chains["1"].iter().map(|insert| insert.module).collect::<Vec<_>>(), vec!["M425"]);
         assert!(Insert::new("M807").is_none());
     }
 
     #[test]
     fn every_module_inserts_and_processes() {
-        let mut c = Chains::new(&[]);
-        for m in MODULES {
-            p(&mut c, json!({"slot": "1", "add": m.id})).unwrap();
+        let mut chains = Chains::new(&[]);
+        for module in MODULES {
+            post(&mut chains, json!({"slot": "1", "add": module.id})).unwrap();
         }
-        let (mut l, mut r) = (vec![0.1f32; 128], vec![0.1f32; 128]);
-        c.process("1", 48000, &mut [&mut l, &mut r]);
-        assert!(l.iter().all(|s| s.is_finite()));
-        assert_eq!(c.status()["slots"]["1"].as_array().unwrap().len(), MODULES.len());
+        let (mut left, mut right) = (vec![0.1f32; 128], vec![0.1f32; 128]);
+        chains.process("1", 48000, &mut [&mut left, &mut right]);
+        assert!(left.iter().all(|sample| sample.is_finite()));
+        assert_eq!(chains.status()["slots"]["1"].as_array().unwrap().len(), MODULES.len());
     }
 
     #[test]
     fn the_limiter_limits_and_settings_are_checked() {
-        let mut c = Chains::new(&["0", "1"]);
-        assert!(p(&mut c, json!({"slot": "7", "add": "M466"})).is_err());
-        assert!(p(&mut c, json!({"slot": "0", "add": "M999"})).is_err());
-        p(&mut c, json!({"slot": "0", "add": "M466"})).unwrap();
-        assert!(p(&mut c, json!({"slot": "0", "index": 0, "settings": {"sens_db": 40.0}})).is_err());
-        p(&mut c, json!({"slot": "0", "index": 0, "settings": {"lim_thld_db": 0.0, "comp": false}})).unwrap();
-        let mut a = vec![0.8f32; 4800];
-        c.process("0", 48000, &mut [&mut a]);
-        assert!(a[4799] < 0.2, "limited, got {}", a[4799]);
-        p(&mut c, json!({"slot": "0", "index": 0, "on": false})).unwrap();
-        assert!(!c.active("0"));
+        let mut chains = Chains::new(&["0", "1"]);
+        assert!(post(&mut chains, json!({"slot": "7", "add": "M466"})).is_err());
+        assert!(post(&mut chains, json!({"slot": "0", "add": "M999"})).is_err());
+        post(&mut chains, json!({"slot": "0", "add": "M466"})).unwrap();
+        assert!(post(&mut chains, json!({"slot": "0", "index": 0, "settings": {"sens_db": 40.0}})).is_err());
+        post(&mut chains, json!({"slot": "0", "index": 0, "settings": {"lim_thld_db": 0.0, "comp": false}})).unwrap();
+        let mut block = vec![0.8f32; 4800];
+        chains.process("0", 48000, &mut [&mut block]);
+        assert!(block[4799] < 0.2, "limited, got {}", block[4799]);
+        post(&mut chains, json!({"slot": "0", "index": 0, "on": false})).unwrap();
+        assert!(!chains.active("0"));
     }
 
     #[test]
     fn the_m464_cuts_low_end() {
-        let mut c = Chains::new(&[]);
-        p(&mut c, json!({"slot": "x", "add": "M464"})).unwrap();
-        p(&mut c, json!({"slot": "x", "index": 0, "settings": {"lf_in": true, "lf": 10}})).unwrap();
-        // 50 Hz far below the top LF CUT position: well down after it settles
-        let mut a: Vec<f32> = (0..48000).map(|i| (2.0 * std::f32::consts::PI * 50.0 * i as f32 / 48000.0).sin()).collect();
-        c.process("x", 48000, &mut [&mut a]);
-        let peak = a[24000..].iter().fold(0f32, |m, s| m.max(s.abs()));
+        let mut chains = Chains::new(&[]);
+        post(&mut chains, json!({"slot": "x", "add": "M464"})).unwrap();
+        post(&mut chains, json!({"slot": "x", "index": 0, "settings": {"lf_in": true, "lf": 10}})).unwrap();
+        // 50 hertz far below the top LF CUT position: well down after it settles
+        let mut block: Vec<f32> = (0..48000).map(|sample_index| (2.0 * std::f32::consts::PI * 50.0 * sample_index as f32 / 48000.0).sin()).collect();
+        chains.process("x", 48000, &mut [&mut block]);
+        let peak = block[24000..].iter().fold(0f32, |peak, sample| peak.max(sample.abs()));
         assert!(peak < 0.1, "50 Hz through the M464 at its top LF CUT: {peak}");
     }
 
     #[test]
     fn saved_chains_load_back_and_move() {
-        let mut c = Chains::new(&[]);
-        p(&mut c, json!({"slot": "2", "add": "M404"})).unwrap();
-        p(&mut c, json!({"slot": "2", "add": "M467"})).unwrap();
-        p(&mut c, json!({"slot": "2", "index": 0, "settings": {"mode": "lo", "lf": 4}})).unwrap();
-        p(&mut c, json!({"slot": "2", "index": 1, "move": 0})).unwrap();
-        let saved = c.save();
-        let mut d = Chains::new(&[]);
-        d.load(&saved);
-        assert_eq!(d.save(), saved);
-        assert_eq!(d.chains["2"][0].module, "M467");
-        assert_eq!(d.chains["2"][1].dsp.settings()["mode"], "lo");
+        let mut chains = Chains::new(&[]);
+        post(&mut chains, json!({"slot": "2", "add": "M404"})).unwrap();
+        post(&mut chains, json!({"slot": "2", "add": "M467"})).unwrap();
+        post(&mut chains, json!({"slot": "2", "index": 0, "settings": {"mode": "lo", "lf": 4}})).unwrap();
+        post(&mut chains, json!({"slot": "2", "index": 1, "move": 0})).unwrap();
+        let saved = chains.save();
+        let mut reloaded = Chains::new(&[]);
+        reloaded.load(&saved);
+        assert_eq!(reloaded.save(), saved);
+        assert_eq!(reloaded.chains["2"][0].module, "M467");
+        assert_eq!(reloaded.chains["2"][1].dsp.settings()["mode"], "lo");
     }
 
     #[test]
     fn the_preamp() {
-        let mut i = Insert::new("M464").unwrap();
-        assert_eq!(i.dsp.settings()["pre_drive"], json!(0.0));
-        let mut m = Map::new();
-        m.insert("pre_gain_db".into(), json!(6.0));
-        m.insert("pre_drive".into(), json!(50.0));
-        i.dsp.set(&m).unwrap();
-        assert!(i.dsp.set(&Map::from_iter([("pre_drive".to_string(), json!(101.0))])).is_err());
+        let mut insert = Insert::new("M464").unwrap();
+        assert_eq!(insert.dsp.settings()["pre_drive"], json!(0.0));
+        let mut changes = Map::new();
+        changes.insert("pre_gain_db".into(), json!(6.0));
+        changes.insert("pre_drive".into(), json!(50.0));
+        insert.dsp.set(&changes).unwrap();
+        assert!(insert.dsp.set(&Map::from_iter([("pre_drive".to_string(), json!(101.0))])).is_err());
         // driven hard, a full-scale sine stays inside full scale
-        let mut l = vec![1.0f32; 64];
-        let mut r = vec![-1.0f32; 64];
-        i.dsp.process(48000, &mut [&mut l[..], &mut r[..]]);
-        assert!(l.iter().chain(r.iter()).all(|x| x.abs() <= 1.0001), "clipped softly");
+        let mut left = vec![1.0f32; 64];
+        let mut right = vec![-1.0f32; 64];
+        insert.dsp.process(48000, &mut [&mut left[..], &mut right[..]]);
+        assert!(left.iter().chain(right.iter()).all(|sample| sample.abs() <= 1.0001), "clipped softly");
     }
 }

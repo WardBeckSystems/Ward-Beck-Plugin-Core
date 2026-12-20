@@ -26,7 +26,7 @@
 //! All: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
 //! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level), `ret_l` / `ret_r` (each side's, in VU).
 
-use super::{flag, num, Dsp};
+use super::{flag_setting, number_setting, Dsp};
 use serde_json::{json, Map, Value};
 
 struct Comb { buf: Vec<f32>, i: usize, lp: f32, g: f32, damp: f32 }
@@ -187,13 +187,13 @@ impl Dsp for Reverb {
         for (k, v) in c {
             match (k.as_str(), self.plate) {
                 // the handwheel: one turn from the 4 s stop to the 1 s stop
-                ("rt", true) if self.wheel => self.rt = num(k, v, 1.0, 4.0)?,
-                ("insert", _) => self.insert = flag(k, v)?,
-                ("mix", _) => self.mix = num(k, v, 0.0, 100.0)?,
-                ("decay_l", false) => self.decay[0] = num(k, v, 2.0, 4.5)?,
-                ("decay_r", false) => self.decay[1] = num(k, v, 2.0, 4.5)?,
+                ("rt", true) if self.wheel => self.rt = number_setting(k, v, 1.0, 4.0)?,
+                ("insert", _) => self.insert = flag_setting(k, v)?,
+                ("mix", _) => self.mix = number_setting(k, v, 0.0, 100.0)?,
+                ("decay_l", false) => self.decay[0] = number_setting(k, v, 2.0, 4.5)?,
+                ("decay_r", false) => self.decay[1] = number_setting(k, v, 2.0, 4.5)?,
                 // LONG (1) or SHORT (0): the remote's two keys, one in at a time
-                ("length", true) if !self.wheel => self.long = num(k, v, 0.0, 1.0)? >= 0.5,
+                ("length", true) if !self.wheel => self.long = number_setting(k, v, 0.0, 1.0)? >= 0.5,
                 _ => return Err(format!("{id} has no control '{k}'")),
             }
         }

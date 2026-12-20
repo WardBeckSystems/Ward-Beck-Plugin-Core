@@ -25,7 +25,7 @@
 
 use super::m466::Insert as M466;
 use super::truepeak::TpLimiter;
-use super::{num, Dsp};
+use super::{number_setting, Dsp};
 use serde_json::{json, Map, Value};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -129,7 +129,7 @@ impl Dsp for M466Part {
         let (mut pass, mut tpass) = (Map::new(), Map::new());
         let (mut makeup, mut tp) = (self.makeup_db, self.tp);
         for (k, v) in c {
-            if k == "makeup_db" && self.has_makeup() { makeup = num(k, v, 0.0, 20.0)?; }
+            if k == "makeup_db" && self.has_makeup() { makeup = number_setting(k, v, 0.0, 20.0)?; }
             else if self.keys().contains(&k.as_str()) { pass.insert(k.clone(), v.clone()); }
             else if self.part == Part::L && k == "tp" { tp = v.as_bool().ok_or_else(|| "tp must be true or false".to_string())?; }
             else if self.part == Part::L && TP_KEYS.contains(&k.as_str()) { tpass.insert(k.clone(), v.clone()); }

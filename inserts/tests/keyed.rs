@@ -4,7 +4,7 @@
 //!
 //! Known answer: a steady 1 kHz tone at −30 dBFS, 10 dB under COMP THLD (−20 dBFS): alone it passes untouched. Keyed
 //! by a −10 dBFS tone (10 dB over, SLOPE 2:1): about 5 dB off (the peak detector rides the key's cycle: 4.3 dB). The
-//! key silent: back to unity. Stereo, 256-frame blocks at 48 kHz, through `Pre` (Insert::new) as the Tap's racks do.
+//! key silent: back to unity. Stereo, 256-frame blocks at 48 kHz, through `Preamp` (Insert::new) as the Tap's racks do.
 
 use serde_json::json;
 use wbs_inserts::Insert;

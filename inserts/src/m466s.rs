@@ -23,7 +23,7 @@
 //! Meters: `red_db` (how much it is taking away, the energy-weighted mean), `nr_led` (more than 3 dB), `led6`,
 //! `led12`, `noise_dbfs` (the profile's level), `learning`.
 
-use super::{flag, num, Dsp};
+use super::{flag_setting, number_setting, Dsp};
 use rustfft::{num_complex::Complex, FftPlanner};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -341,16 +341,16 @@ impl Dsp for Insert {
         let mut s = self.dsp.settings();
         for (k, v) in c {
             match k.as_str() {
-                "insert" => s.insert = flag(k, v)?,
-                "nr" => s.nr = flag(k, v)?,
-                "learn" => s.learn = flag(k, v)?,
-                "adapt" => s.adapt = flag(k, v)?,
-                "hum" => s.hum = flag(k, v)?,
-                "hum60" => s.hum60 = flag(k, v)?,
-                "reduction_db" => s.reduction_db = num(k, v, 0.0, 40.0)?,
-                "thld_db" => s.thld_db = num(k, v, -10.0, 20.0)?,
-                "smooth" => s.smooth = num(k, v, 0.0, 100.0)?,
-                "rls_ms" => s.rls_ms = num(k, v, 10.0, 1000.0)?,
+                "insert" => s.insert = flag_setting(k, v)?,
+                "nr" => s.nr = flag_setting(k, v)?,
+                "learn" => s.learn = flag_setting(k, v)?,
+                "adapt" => s.adapt = flag_setting(k, v)?,
+                "hum" => s.hum = flag_setting(k, v)?,
+                "hum60" => s.hum60 = flag_setting(k, v)?,
+                "reduction_db" => s.reduction_db = number_setting(k, v, 0.0, 40.0)?,
+                "thld_db" => s.thld_db = number_setting(k, v, -10.0, 20.0)?,
+                "smooth" => s.smooth = number_setting(k, v, 0.0, 100.0)?,
+                "rls_ms" => s.rls_ms = number_setting(k, v, 10.0, 1000.0)?,
                 _ => return Err(format!("M466S has no control '{k}'")),
             }
         }

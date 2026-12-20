@@ -38,7 +38,7 @@
 //! `dist_listener`, `enabled_bin` / `enabled_st` (either on = IN), `accuracy` (undocumented there: carried, not used),
 //! `room` (the user's room), or all of them as one object under `xtc`.
 
-use super::{flag, num, Dsp};
+use super::{flag_setting, number_setting, Dsp};
 use serde_json::{json, Map, Value};
 use std::f32::consts::PI;
 
@@ -228,7 +228,7 @@ impl Dsp for Ctc {
         let (mut bin, mut st) = (None, None);
         for (k, v) in &flat {
             match k.as_str() {
-                "insert" => insert = flag(k, v)?,
+                "insert" => insert = flag_setting(k, v)?,
                 "room" => {
                     let s = v.as_str().ok_or("room must be a letter, A … E")?.trim().to_ascii_uppercase();
                     let s = s.strip_prefix("ROOM").unwrap_or(&s).trim().to_string();
@@ -255,17 +255,17 @@ impl Dsp for Ctc {
                     }
                 }
                 // Spatial Intercom's XTCSettings, centimetres
-                "dist_spk" => geo.spkr_m = num(k, v, 10.0, 500.0)? / 100.0,
-                "dist_listener" => geo.dist_m = num(k, v, 20.0, 500.0)? / 100.0,
-                "dist_ears" => geo.head_m = num(k, v, 12.0, 30.0)? / 100.0,
-                "enabled_bin" => bin = Some(flag(k, v)?),
-                "enabled_st" => st = Some(flag(k, v)?),
-                "accuracy" => accuracy = num(k, v, 0.0, 1e9)?,
-                "spkr_m" => geo.spkr_m = num(k, v, 0.1, 5.0)?,
-                "dist_m" => geo.dist_m = num(k, v, 0.2, 5.0)?,
-                "head_m" => geo.head_m = num(k, v, 0.12, 0.3)?,
-                "depth" => depth = num(k, v, 0.0, 100.0)?,
-                "low_hz" => low = num(k, v, 20.0, 1000.0)?,
+                "dist_spk" => geo.spkr_m = number_setting(k, v, 10.0, 500.0)? / 100.0,
+                "dist_listener" => geo.dist_m = number_setting(k, v, 20.0, 500.0)? / 100.0,
+                "dist_ears" => geo.head_m = number_setting(k, v, 12.0, 30.0)? / 100.0,
+                "enabled_bin" => bin = Some(flag_setting(k, v)?),
+                "enabled_st" => st = Some(flag_setting(k, v)?),
+                "accuracy" => accuracy = number_setting(k, v, 0.0, 1e9)?,
+                "spkr_m" => geo.spkr_m = number_setting(k, v, 0.1, 5.0)?,
+                "dist_m" => geo.dist_m = number_setting(k, v, 0.2, 5.0)?,
+                "head_m" => geo.head_m = number_setting(k, v, 0.12, 0.3)?,
+                "depth" => depth = number_setting(k, v, 0.0, 100.0)?,
+                "low_hz" => low = number_setting(k, v, 20.0, 1000.0)?,
                 _ => return Err(format!("M705C has no control '{k}'")),
             }
         }

@@ -33,7 +33,7 @@ const fn lg(min: f32, max: f32, def: f32) -> Kind {
     Kind::Float { min, max, def, log: true }
 }
 
-/// The settings every insert has (the Pre wrapper of wbs-inserts): gain and drive before, level and drive after, IN.
+/// The settings every insert has (the Preamp wrapper of wbs-inserts): gain and drive before, level and drive after, IN.
 const COMMON: &[(&str, Kind)] = &[
     ("insert", Kind::Bool(true)),
     ("pre_gain_db", f(-20.0, 40.0, 0.0)),

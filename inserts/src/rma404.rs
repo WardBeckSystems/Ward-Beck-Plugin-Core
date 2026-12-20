@@ -14,7 +14,7 @@
 //!
 //! IN out: straight through. Meters: `fault` (any defect switched in), one per switch.
 
-use super::{flag, Dsp};
+use super::{flag_setting, Dsp};
 use serde_json::{json, Map, Value};
 
 #[derive(Clone, Copy, Default)]
@@ -155,7 +155,7 @@ impl Dsp for Rma404 {
     }
     fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
         for (k, v) in c {
-            let f = flag(k, v)?;
+            let f = flag_setting(k, v)?;
             match k.as_str() {
                 "insert" => self.insert = f,
                 "noise" => self.noise = f,

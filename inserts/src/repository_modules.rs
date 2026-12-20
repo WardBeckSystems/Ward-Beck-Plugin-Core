@@ -203,7 +203,7 @@ mod tests {
         assert!((x[256] - 1.0).abs() < 1e-6 && x[..256].iter().all(|v| *v == 0.0));
     }
 
-    /// Why: the M418 is listed, splits into its ways (through Pre too), and the ways sum flat.
+    /// Why: the M418 is listed, splits into its ways (through Preamp too), and the ways sum flat.
     #[test]
     fn m418_is_an_insert_that_splits_into_ways() {
         let mut ins = crate::Insert::new("M418").expect("M418 listed");
