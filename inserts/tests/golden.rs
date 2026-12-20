@@ -40,6 +40,7 @@ fn worked(id: &str) -> Value {
         "M462B" => json!({"lf_gain_db": 6.0, "lmf_gain_db": -4.0, "hmf_gain_db": 5.0, "hf_gain_db": -3.0}),
         "M466" | "M466C" => json!({"comp_thld_db": -20.0, "slope": 4.0}),
         "M406B" => json!({"slope": 3, "threshold": 8}),
+        "M406K" => json!({"sens_db": 24.0, "comp_l": 4, "output_db": 6.0}),
         "M467" => json!({"thld_db": -30.0}),
         "M466L" => json!({"lim_thld_db": 0.0}),
         "M466D" => json!({"comp_thld_db": -20.0, "slope": 8.0}),

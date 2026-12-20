@@ -80,6 +80,8 @@ pub const MODULES: &[ModuleDefinition] = &[
     ModuleDefinition { id: "M466L", name: "Limiter", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::Limiter)) },
     ModuleDefinition { id: "M466D", name: "De-esser", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::DeEsser)) },
     ModuleDefinition { id: "M466C", name: "Compressor", year: 2026, category: "DYNAMICS", make: || Box::new(m466parts::M466Part::new(m466parts::Part::Compressor)) },
+    // The McCurdy compressor: a Ward-Beck number, the McCurdy CP159 as its homage (mccurdy_compressor.rs)
+    ModuleDefinition { id: "M406K", name: "McCURDY COMPRESSOR", year: 2026, category: "DYNAMICS", make: || Box::new(mccurdy_compressor::McCurdyCompressor::default()) },
     ModuleDefinition { id: "M466S", name: "Noise Reduction", year: 2026, category: "FILTERS", make: || Box::new(m466s::Insert::default()) },
     ModuleDefinition { id: "M425", name: "Trim Module", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M425(wbs_m425::Trim::new())) },
     ModuleDefinition { id: "M468S", name: "Channel Shuffler", year: 2026, category: "TRIM", make: || Box::new(repository_modules::M468S(wbs_m468s::Shuffler::new())) },
@@ -446,6 +448,8 @@ mod rma404;
 /// M459S SONIC distortion (DIST.WBSps.ca; public: its VST3 / CLAP plugin, DIST.WBSps.ca/plugin, runs it directly).
 pub mod sonic;
 mod m466parts;
+/// The McCurdy compressor (the CP159 homage, COMPRESSOR rack): INPUT SENS, COMP/L 3 · 4 · 6 · 12 · L, ATTACK, RELEASE, OUTPUT and its `GR` meter.
+pub mod mccurdy_compressor;
 /// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).
 pub mod truepeak;
 /// The McCurdy Radio filters: the EQ155 (faces EQ155A M462N, EQ155D M462D), the EQ150 (M462S) and the three-band filter (M462T).
