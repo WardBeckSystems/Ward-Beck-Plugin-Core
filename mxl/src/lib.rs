@@ -28,7 +28,7 @@ use std::sync::atomic::{fence, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Size of a continuous flow's `data` header.
-pub const DATA_HEADER_LEN: usize = 2064;
+pub const DATA_HEADER_LENGTH: usize = 2064;
 /// Where a continuous flow's writer keeps its absolute head index (unsigned 64-bit, little-endian).
 pub const HEAD_INDEX_AT: usize = 0xC8;
 /// The Tap's own ring header magic ("MXL1").
@@ -107,7 +107,7 @@ fn unsigned_64_at(bytes: &[u8], offset: usize) -> u64 {
 
 /// The continuous layout's 2,064-byte `data` header (as the Audio Tap's `create_mxl_data_header`).
 pub fn data_header(flow_id: &str, channels: u32, rate: u64, quantum: u32, ring_length: u32) -> Vec<u8> {
-    let mut raw = vec![0u8; DATA_HEADER_LEN];
+    let mut raw = vec![0u8; DATA_HEADER_LENGTH];
     let mut put = |offset: usize, bytes: &[u8]| raw[offset..offset + bytes.len()].copy_from_slice(bytes);
     put(0, &1u32.to_le_bytes());
     put(4, &2048u32.to_le_bytes());
@@ -222,8 +222,8 @@ impl Writer {
             let mut data_file = &lock;
             data_file.seek(io::SeekFrom::Start(0))?;
             data_file.write_all(&header_bytes)?;
-            if lock.metadata()?.len() < DATA_HEADER_LEN as u64 {
-                lock.set_len(DATA_HEADER_LEN as u64)?;
+            if lock.metadata()?.len() < DATA_HEADER_LENGTH as u64 {
+                lock.set_len(DATA_HEADER_LENGTH as u64)?;
             }
         }
         let ring_path = directory.join("channels");
@@ -237,7 +237,7 @@ impl Writer {
             fs::rename(&new_ring_path, &ring_path)?;
         }
         let ring_file = OpenOptions::new().read(true).write(true).open(&ring_path)?;
-        let header = unsafe { MmapOptions::new().len(DATA_HEADER_LEN).map_mut(&lock)? };
+        let header = unsafe { MmapOptions::new().len(DATA_HEADER_LENGTH).map_mut(&lock)? };
         let ring = unsafe { MmapOptions::new().len(channel_count * ring_length * 4).map_mut(&ring_file)? };
         let rate = specification.rate.max(1);
         Ok(Writer {
@@ -801,7 +801,7 @@ mod tests {
         let flow_definition: Value = serde_json::from_slice(&fs::read(writer.dir().join("flow_def.json")).unwrap()).unwrap();
         assert_eq!(flow_definition["id"], id.as_str());
         assert_eq!(flow_definition["sample_rate"]["numerator"], 48000);
-        assert_eq!(fs::read(writer.dir().join("data")).unwrap().len(), DATA_HEADER_LEN);
+        assert_eq!(fs::read(writer.dir().join("data")).unwrap().len(), DATA_HEADER_LENGTH);
         assert!(base.join(PLUGINS_DOMAIN).join("domain_def.json").is_file());
     }
 
