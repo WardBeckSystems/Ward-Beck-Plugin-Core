@@ -91,6 +91,11 @@ pub const MODULES: &[ModuleDefinition] = &[
     ModuleDefinition { id: "M417", name: "Ambient Compensator", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M417(wbs_ambient_compensator::M417::new())) },
     ModuleDefinition { id: "M406L", name: "Leveler", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M406L(wbs_leveler::M406L::new())) },
     ModuleDefinition { id: "M462P", name: "Parametric Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M462P(wbs_parametric_eq::M462P::new())) },
+    // The McCurdy Radio filters (user, 2026-12-19: "call them filters"): Ward-Beck numbers, the McCurdy model on the face (mccurdy.rs)
+    ModuleDefinition { id: "M462N", name: "McCURDY FILTER EQ155A", year: 2026, category: "FILTERS", make: || Box::new(mccurdy::Equaliser155::new()) },
+    ModuleDefinition { id: "M462D", name: "McCURDY FILTER EQ155D", year: 2026, category: "FILTERS", make: || Box::new(mccurdy::Equaliser155::new()) },
+    ModuleDefinition { id: "M462S", name: "McCURDY FILTER EQ150", year: 2026, category: "FILTERS", make: || Box::new(mccurdy::Equaliser150::new()) },
+    ModuleDefinition { id: "M462T", name: "McCURDY FILTER THREE-BAND", year: 2026, category: "FILTERS", make: || Box::new(mccurdy::ThreeBand::new()) },
     ModuleDefinition { id: "M402G", name: "Graphic Equalizer", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M402G(wbs_graphic_eq::M402G::new())) },
     ModuleDefinition { id: "M404F", name: "FIR Filter", year: 2026, category: "FILTERS", make: || Box::new(repository_modules::M404F(wbs_fir_filter::M404F::new())) },
     ModuleDefinition { id: "M418", name: "Crossover", year: 2026, category: "MONITORING", make: || Box::new(repository_modules::M418(wbs_crossover::M418::new())) },
@@ -443,6 +448,8 @@ pub mod sonic;
 mod m466parts;
 /// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).
 pub mod truepeak;
+/// The McCurdy Radio filters: the EQ155 (faces EQ155A M462N, EQ155D M462D), the EQ150 (M462S) and the three-band filter (M462T).
+pub mod mccurdy;
 /// The modules whose DSP is in their own repository (M425 Trim.WBSps.ca …).
 mod repository_modules;
 
