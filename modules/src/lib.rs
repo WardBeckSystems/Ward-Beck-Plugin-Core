@@ -1,17 +1,17 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The newer Ward-Beck modules as VST3 / CLAP plugins, one bundle (user, 2026-12-14: "all the new compressor and
+//! The newer Ward-Beck modules as VST3 / CLAP (CLever Audio Plug-in) plugins, one bundle (user, 2026-12-14: "all the new compressor and
 //! filters as well"):
 //!
-//! | Plugin | Module | DSP |
+//! | Plugin | Module | DSP (Digital Signal Processing) |
 //! |---|---|---|
-//! | WBS M466C Compressor, M466L Limiter, M466D De-esser | the M466's circuits alone | wbs-inserts m466parts.rs |
+//! | WBS (Ward-Beck Systems) M466C Compressor, M466L Limiter, M466D De-esser | the M466's circuits alone | wbs-inserts m466parts.rs |
 //! | WBS M466S Noise Reduction | spectral NR | wbs-inserts m466s.rs |
-//! | WBS M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR Filter | filters | their repos (`<Function>.WBSps.ca/rust`) |
-//! | WBS M467E Expander, M466R RMS Limiter, M406L Leveler | dynamics | their repos |
+//! | WBS M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR (Finite Impulse Response) Filter | filters | their repositories (`<Function>.WBSps.ca/rust`) |
+//! | WBS M467E Expander, M466R RMS (Root Mean Square) Limiter, M406L Leveler | dynamics | their repositories |
 //!
-//! Each plugin is the insert the XTM's racks and the Audio Tap run (`wbs_inserts::Insert::new(id)`), so a plugin
-//! sounds as the rack does. Its parameters come from the module's settings (specs.rs): a change of a parameter is
-//! handed to the DSP as the JSON setting the racks send (`Dsp::set`), only when it changed. Its face is the XTM's
+//! Each plugin is the insert the racks of the XTM (Ward-Beck XTM console) and the Audio Tap run (`wbs_inserts::Insert::new(id)`), so a plugin
+//! sounds as the rack does. Its parameters come from the module's settings (specifications.rs): a change of a parameter is
+//! handed to the DSP as the JSON (JavaScript Object Notation) setting the racks send (`Dsp::set`), only when it changed. Its face is the XTM's
 //! (faces/<ID>.json, written by the XTM's `tools/plugin-faces.mjs --core`), drawn by wbs-panel.
 //!
 //! - The M466C and M466L take a KEY (a sidechain input): with KEY on, their detector hears it.
@@ -19,11 +19,11 @@
 //! - The M404F reports its latency (its FIR's) to the host.
 
 mod editor;
-pub mod specs;
+pub mod specifications;
 
 use nih_plug::prelude::*;
 use serde_json::{json, Map, Value};
-use specs::{Kind, Spec};
+use specifications::{Kind, Specification};
 use std::sync::{Arc, Mutex};
 use wbs_inserts::Insert;
 use wbs_panel::nih_plug_egui::EguiState;
@@ -32,104 +32,104 @@ use wbs_panel::nih_plug_egui::EguiState;
 pub const IDS: [&str; 11] = ["M466C", "M466L", "M466D", "M466S", "M464V", "M462P", "M402G", "M404F", "M467E", "M466R", "M406L"];
 
 /// One parameter of a module.
-pub enum P {
-    F(FloatParam),
-    I(IntParam),
-    B(BoolParam),
+pub enum Parameter {
+    Float(FloatParam),
+    Integer(IntParam),
+    Boolean(BoolParam),
 }
 
-impl P {
-    fn ptr(&self) -> ParamPtr {
+impl Parameter {
+    fn pointer(&self) -> ParamPtr {
         match self {
-            P::F(p) => p.as_ptr(),
-            P::I(p) => p.as_ptr(),
-            P::B(p) => p.as_ptr(),
+            Parameter::Float(p) => p.as_ptr(),
+            Parameter::Integer(p) => p.as_ptr(),
+            Parameter::Boolean(p) => p.as_ptr(),
         }
     }
-    /// The plain value as a number (a bool 0 / 1, a choice its index).
+    /// The plain value as a number (a boolean 0 / 1, a choice its index).
     pub fn plain(&self) -> f32 {
         match self {
-            P::F(p) => p.value(),
-            P::I(p) => p.value() as f32,
-            P::B(p) => f32::from(u8::from(p.value())),
+            Parameter::Float(p) => p.value(),
+            Parameter::Integer(p) => p.value() as f32,
+            Parameter::Boolean(p) => f32::from(u8::from(p.value())),
         }
     }
 }
 
 /// Gives a number as the face prints it: three figures ("80.0", "1.41", "1250").
-fn figures(v: f32) -> String {
-    let a = v.abs();
-    if a >= 100.0 {
-        format!("{v:.0}")
-    } else if a >= 10.0 {
-        format!("{v:.1}")
+fn figures(value: f32) -> String {
+    let magnitude = value.abs();
+    if magnitude >= 100.0 {
+        format!("{value:.0}")
+    } else if magnitude >= 10.0 {
+        format!("{value:.1}")
     } else {
-        format!("{v:.2}")
+        format!("{value:.2}")
     }
 }
 
-fn make(s: &Spec) -> P {
-    let name = s.name();
-    match s.kind {
-        Kind::Float { min, max, def, log } => {
-            let range = if log { FloatRange::Skewed { min, max, factor: FloatRange::skew_factor(-2.0) } } else { FloatRange::Linear { min, max } };
-            P::F(FloatParam::new(name, def, range).with_unit(s.unit()).with_value_to_string(Arc::new(figures)))
+fn make(specification: &Specification) -> Parameter {
+    let name = specification.name();
+    match specification.kind {
+        Kind::Float { minimum, maximum, default, log } => {
+            let range = if log { FloatRange::Skewed { min: minimum, max: maximum, factor: FloatRange::skew_factor(-2.0) } } else { FloatRange::Linear { min: minimum, max: maximum } };
+            Parameter::Float(FloatParam::new(name, default, range).with_unit(specification.unit()).with_value_to_string(Arc::new(figures)))
         }
-        Kind::Int { min, max, def } => P::I(IntParam::new(name, def, IntRange::Linear { min, max }).with_unit(s.unit())),
-        Kind::Bool(def) => P::B(BoolParam::new(name, def)),
-        Kind::Choice(words, def) => P::I(
-            IntParam::new(name, def as i32, IntRange::Linear { min: 0, max: words.len() as i32 - 1 })
-                .with_value_to_string(Arc::new(move |v| words.get(v as usize).copied().unwrap_or("").to_uppercase()))
-                .with_string_to_value(Arc::new(move |t| words.iter().position(|w| w.eq_ignore_ascii_case(t.trim())).map(|i| i as i32))),
+        Kind::Int { minimum, maximum, default } => Parameter::Integer(IntParam::new(name, default, IntRange::Linear { min: minimum, max: maximum }).with_unit(specification.unit())),
+        Kind::Bool(default) => Parameter::Boolean(BoolParam::new(name, default)),
+        Kind::Choice(words, default_index) => Parameter::Integer(
+            IntParam::new(name, default_index as i32, IntRange::Linear { min: 0, max: words.len() as i32 - 1 })
+                .with_value_to_string(Arc::new(move |index| words.get(index as usize).copied().unwrap_or("").to_uppercase()))
+                .with_string_to_value(Arc::new(move |text| words.iter().position(|word| word.eq_ignore_ascii_case(text.trim())).map(|index| index as i32))),
         ),
     }
 }
 
-/// A module's parameters, made at run time from its specs. Why: eleven modules, one wrapper; nih-plug's derive needs
+/// A module's parameters, made at run time from its specifications. Why: eleven modules, one wrapper; nih-plug's derive needs
 /// fixed fields.
-pub struct DynParams {
+pub struct ModuleParameters {
     pub id: &'static str,
-    pub specs: Vec<Spec>,
-    pub list: Vec<P>,
+    pub specifications: Vec<Specification>,
+    pub list: Vec<Parameter>,
     /// KEY: the sidechain input feeds the detector (the keyed modules only)
     pub key: Option<BoolParam>,
     pub editor_state: Arc<EguiState>,
 }
 
-impl DynParams {
+impl ModuleParameters {
     pub fn new(id: &'static str, keyed: bool) -> Self {
-        let specs = specs::specs(id);
-        let list = specs.iter().map(make).collect();
-        DynParams { id, specs, list, key: keyed.then(|| BoolParam::new("KEY", false)), editor_state: editor::default_state(id) }
+        let specifications = specifications::for_module(id);
+        let list = specifications.iter().map(make).collect();
+        ModuleParameters { id, specifications, list, key: keyed.then(|| BoolParam::new("KEY", false)), editor_state: editor::default_state(id) }
     }
 
     /// The parameter of setting `key` (`band`: the M462P's band, 1 …).
-    pub fn find(&self, key: &str, band: Option<u8>) -> Option<&P> {
-        self.specs.iter().position(|s| s.key == key && s.band == band).map(|i| &self.list[i])
+    pub fn find(&self, key: &str, band: Option<u8>) -> Option<&Parameter> {
+        self.specifications.iter().position(|specification| specification.key == key && specification.band == band).map(|index| &self.list[index])
     }
 }
 
 // SAFETY: every ParamPtr points into `list` / `key`, which never change after `new` and live as long as the plugin.
-unsafe impl Params for DynParams {
+unsafe impl Params for ModuleParameters {
     fn param_map(&self) -> Vec<(String, ParamPtr, String)> {
         let mut out: Vec<(String, ParamPtr, String)> = self
-            .specs
+            .specifications
             .iter()
             .zip(&self.list)
-            .map(|(s, p)| (s.id(), p.ptr(), s.band.map(|b| format!("Band {b}")).unwrap_or_default()))
+            .map(|(specification, parameter)| (specification.id(), parameter.pointer(), specification.band.map(|band| format!("Band {band}")).unwrap_or_default()))
             .collect();
-        if let Some(k) = &self.key {
-            out.push(("key".into(), k.as_ptr(), String::new()));
+        if let Some(key) = &self.key {
+            out.push(("key".into(), key.as_ptr(), String::new()));
         }
         out
     }
 }
 
-/// What the audio thread hands the face: the DSP's meters (numbers and lamps) and the output's VU.
+/// What the audio thread hands the face: the DSP's meters (numbers and lamps) and the output's VU (Volume Unit).
 #[derive(Default)]
 pub struct Shared {
     pub meters: Mutex<Vec<(String, f32)>>,
-    /// the output on a VU, dB (0 VU = −20 dBFS)
+    /// the output on a VU, decibels (0 VU = −20 decibels relative to full scale)
     pub vu: std::sync::atomic::AtomicU32,
 }
 
@@ -141,31 +141,31 @@ impl Shared {
 
 /// The module's DSP and what the wrapper keeps beside it.
 pub struct Core {
-    pub params: Arc<DynParams>,
+    pub params: Arc<ModuleParameters>,
     pub shared: Arc<Shared>,
-    ins: Insert,
+    insert: Insert,
     /// each parameter's value as last handed to the DSP (NaN: never)
     last: Vec<f32>,
     rate: u32,
     /// samples to the next read of the meters (30 a second)
     to_meters: u32,
     /// the output's mean square on the VU's time constant
-    ms: f32,
+    mean_square: f32,
     latency: u32,
 }
 
 impl Core {
     pub fn new(id: &'static str, keyed: bool) -> Self {
-        let params = Arc::new(DynParams::new(id, keyed));
-        let n = params.list.len();
+        let params = Arc::new(ModuleParameters::new(id, keyed));
+        let parameter_count = params.list.len();
         Core {
             params,
             shared: Arc::new(Shared::default()),
-            ins: Insert::new(id).unwrap_or_else(|| panic!("wbs-inserts has no {id}")),
-            last: vec![f32::NAN; n],
+            insert: Insert::new(id).unwrap_or_else(|| panic!("wbs-inserts has no {id}")),
+            last: vec![f32::NAN; parameter_count],
             rate: 48000,
             to_meters: 0,
-            ms: 0.0,
+            mean_square: 0.0,
             latency: 0,
         }
     }
@@ -173,85 +173,85 @@ impl Core {
     /// Hands every parameter that changed to the DSP, one setting at a time (a band's after its "sel"). A setting the
     /// DSP refuses (the M404F's IMPORT without a file) leaves it as it was.
     fn apply(&mut self) {
-        let p = self.params.clone();
-        for (i, (s, prm)) in p.specs.iter().zip(&p.list).enumerate() {
-            let v = prm.plain();
-            if v.to_bits() == self.last[i].to_bits() {
+        let parameters = self.params.clone();
+        for (index, (specification, parameter)) in parameters.specifications.iter().zip(&parameters.list).enumerate() {
+            let plain_value = parameter.plain();
+            if plain_value.to_bits() == self.last[index].to_bits() {
                 continue;
             }
-            self.last[i] = v;
-            let value = match s.kind {
-                Kind::Float { .. } => json!(v as f64),
-                Kind::Int { .. } => json!(v.round() as i64),
-                Kind::Bool(_) => json!(v > 0.5),
-                Kind::Choice(words, _) => json!(words.get(v.round() as usize).copied().unwrap_or(words[0])),
+            self.last[index] = plain_value;
+            let value = match specification.kind {
+                Kind::Float { .. } => json!(plain_value as f64),
+                Kind::Int { .. } => json!(plain_value.round() as i64),
+                Kind::Bool(_) => json!(plain_value > 0.5),
+                Kind::Choice(words, _) => json!(words.get(plain_value.round() as usize).copied().unwrap_or(words[0])),
             };
-            if let Some(b) = s.band {
-                let mut m = Map::new();
-                m.insert("sel".into(), json!(b));
-                let _ = self.ins.dsp.set(&m);
+            if let Some(band) = specification.band {
+                let mut settings = Map::new();
+                settings.insert("sel".into(), json!(band));
+                let _ = self.insert.dsp.set(&settings);
             }
-            let mut m = Map::new();
-            m.insert(s.key.clone(), value);
-            let _ = self.ins.dsp.set(&m);
+            let mut settings = Map::new();
+            settings.insert(specification.key.clone(), value);
+            let _ = self.insert.dsp.set(&settings);
         }
         // the M462P: back on the band BAND picks, as the face shows it
-        if let (Some(P::I(sel)), true) = (p.find("sel", None), p.id == "M462P") {
-            let mut m = Map::new();
-            m.insert("sel".into(), json!(sel.value()));
-            let _ = self.ins.dsp.set(&m);
+        if let (Some(Parameter::Integer(band)), true) = (parameters.find("sel", None), parameters.id == "M462P") {
+            let mut settings = Map::new();
+            settings.insert("sel".into(), json!(band.value()));
+            let _ = self.insert.dsp.set(&settings);
         }
     }
 
-    pub fn initialize(&mut self, config: &BufferConfig) -> bool {
-        self.rate = config.sample_rate.round() as u32;
-        self.last.iter_mut().for_each(|v| *v = f32::NAN);
+    pub fn initialize(&mut self, configuration: &BufferConfig) -> bool {
+        self.rate = configuration.sample_rate.round() as u32;
+        self.last.iter_mut().for_each(|value| *value = f32::NAN);
         true
     }
 
-    pub fn process<Pl: Plugin>(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Pl>) -> ProcessStatus {
-        if self.params.list.iter().zip(&self.last).any(|(p, l)| p.plain().to_bits() != l.to_bits()) {
+    pub fn process<PluginType: Plugin>(&mut self, buffer: &mut Buffer, auxiliary: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<PluginType>) -> ProcessStatus {
+        if self.params.list.iter().zip(&self.last).any(|(parameter, last)| parameter.plain().to_bits() != last.to_bits()) {
             self.apply();
         }
-        let n = buffer.samples() as u32;
-        let keyed = self.params.key.as_ref().is_some_and(|k| k.value());
-        let chans = buffer.as_slice();
-        match aux.inputs.first() {
-            Some(kb) if keyed && kb.channels() > 0 => {
-                let k = kb.as_slice_immutable();
-                let pair: [&[f32]; 2] = [&*k[0], &*k[k.len().min(2) - 1]];
-                self.ins.dsp.process_keyed(self.rate, chans, &pair[..k.len().min(2)]);
+        let sample_count = buffer.samples() as u32;
+        let keyed = self.params.key.as_ref().is_some_and(|key| key.value());
+        let channels = buffer.as_slice();
+        match auxiliary.inputs.first() {
+            Some(key_buffer) if keyed && key_buffer.channels() > 0 => {
+                let key_channels = key_buffer.as_slice_immutable();
+                let pair: [&[f32]; 2] = [&*key_channels[0], &*key_channels[key_channels.len().min(2) - 1]];
+                self.insert.dsp.process_keyed(self.rate, channels, &pair[..key_channels.len().min(2)]);
             }
-            _ => self.ins.dsp.process(self.rate, chans),
+            _ => self.insert.dsp.process(self.rate, channels),
         }
-        // the output on a VU (300 ms): the louder channel's mean square
-        let blk = chans.iter().map(|c| c.iter().map(|s| s * s).sum::<f32>() / n.max(1) as f32).fold(0.0f32, f32::max);
-        let a = 1.0 - (-(n as f32) / (0.3 * self.rate as f32 / 2.2)).exp();
-        self.ms += (blk - self.ms) * a;
-        let vu = 10.0 * self.ms.max(1e-12).log10() + 20.0 + 3.0; // a sine's RMS +3: its peak reads as the XTM's bars
+        // the output on a VU (300 milliseconds): the louder channel's mean square
+        let block_mean_square = channels.iter().map(|channel| channel.iter().map(|sample| sample * sample).sum::<f32>() / sample_count.max(1) as f32).fold(0.0f32, f32::max);
+        let coefficient = 1.0 - (-(sample_count as f32) / (0.3 * self.rate as f32 / 2.2)).exp();
+        self.mean_square += (block_mean_square - self.mean_square) * coefficient;
+        let vu = 10.0 * self.mean_square.max(1e-12).log10() + 20.0 + 3.0; // a sine's RMS +3: its peak reads as the XTM's bars
         self.shared.vu.store(vu.to_bits(), std::sync::atomic::Ordering::Relaxed);
-        if self.to_meters <= n {
+        if self.to_meters <= sample_count {
             self.to_meters = self.rate / 30;
-            let m = self.ins.dsp.meters();
-            if let Some(lat) = m.get("latency").and_then(Value::as_u64) {
-                if lat as u32 != self.latency {
-                    self.latency = lat as u32;
-                    ctx.set_latency_samples(self.latency);
+            let meters = self.insert.dsp.meters();
+            if let Some(latency_samples) = meters.get("latency").and_then(Value::as_u64) {
+                if latency_samples as u32 != self.latency {
+                    self.latency = latency_samples as u32;
+                    context.set_latency_samples(self.latency);
                 }
             }
-            if let (Some(o), Ok(mut out)) = (m.as_object(), self.shared.meters.try_lock()) {
-                out.clear();
-                for (k, v) in o {
-                    let x = match v {
-                        Value::Bool(b) => f32::from(u8::from(*b)),
-                        Value::Number(x) => x.as_f64().unwrap_or(0.0) as f32,
+            if let (Some(meter_map), Ok(mut meters_out)) = (meters.as_object(), self.shared.meters.try_lock()) {
+                meters_out.clear();
+                for (name, value) in meter_map {
+                    let reading = match value {
+                        Value::Bool(flag) => f32::from(u8::from(*flag)),
+                        Value::Number(number) => number.as_f64().unwrap_or(0.0) as f32,
                         _ => continue,
                     };
-                    out.push((k.clone(), x));
+                    meters_out.push((name.clone(), reading));
                 }
             }
         } else {
-            self.to_meters -= n;
+            self.to_meters -= sample_count;
         }
         ProcessStatus::Normal
     }
@@ -280,15 +280,15 @@ const KEYED_LAYOUTS: &[AudioIOLayout] = &[
 
 /// Makes plugin `$ty` of module `$id`. Why: each module is its own plugin (its name, ids and layouts are constants).
 macro_rules! module_plugin {
-    ($ty:ident, $id:literal, $clap:literal, $name:literal, $keyed:expr, $what:literal, [$($cf:expr),*], [$($vf:expr),*]) => {
+    ($plugin_type:ident, $id:literal, $clap:literal, $name:literal, $keyed:expr, $what:literal, [$($clap_feature:expr),*], [$($vst3_category:expr),*]) => {
         /// The module's processing core and its check-in with the Audio Tap (None until the host first activates it).
-        pub struct $ty(Core, Option<wbs_panel::CheckIn>);
-        impl Default for $ty {
+        pub struct $plugin_type(Core, Option<wbs_panel::CheckIn>);
+        impl Default for $plugin_type {
             fn default() -> Self {
-                $ty(Core::new($id, $keyed), None)
+                $plugin_type(Core::new($id, $keyed), None)
             }
         }
-        impl Plugin for $ty {
+        impl Plugin for $plugin_type {
             const NAME: &'static str = concat!("WBS ", $id, " ", $name);
             const VENDOR: &'static str = "Ward-Beck Systems";
             const URL: &'static str = "https://ward-beck.ca";
@@ -301,31 +301,31 @@ macro_rules! module_plugin {
             fn params(&self) -> Arc<dyn Params> {
                 self.0.params.clone()
             }
-            fn editor(&mut self, _e: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
+            fn editor(&mut self, _executor: AsyncExecutor<Self>) -> Option<Box<dyn Editor>> {
                 editor::create(self.0.params.clone(), self.0.shared.clone())
             }
-            fn initialize(&mut self, _l: &AudioIOLayout, config: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
+            fn initialize(&mut self, _layout: &AudioIOLayout, configuration: &BufferConfig, context: &mut impl InitContext<Self>) -> bool {
                 // the check-in with the local Audio Tap, once for each instance (user, 2026-12-19: plug-ins running in a DAW
                 // (Digital Audio Workstation) "check in" with the local Audio Tap, so the XTM's M5212 DOWNLOADS lists them)
                 if self.1.is_none() {
                     self.1 = Some(wbs_panel::CheckIn::start($id, $name, wbs_panel::format_of(context.plugin_api()), Self::VERSION));
                 }
-                self.0.initialize(config)
+                self.0.initialize(configuration)
             }
-            fn process(&mut self, buffer: &mut Buffer, aux: &mut AuxiliaryBuffers, ctx: &mut impl ProcessContext<Self>) -> ProcessStatus {
-                self.0.process(buffer, aux, ctx)
+            fn process(&mut self, buffer: &mut Buffer, auxiliary: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<Self>) -> ProcessStatus {
+                self.0.process(buffer, auxiliary, context)
             }
         }
-        impl ClapPlugin for $ty {
+        impl ClapPlugin for $plugin_type {
             const CLAP_ID: &'static str = concat!("ca.ward-beck.", $clap);
             const CLAP_DESCRIPTION: Option<&'static str> = Some($what);
             const CLAP_MANUAL_URL: Option<&'static str> = Some("https://xtm.wbsps.ca");
             const CLAP_SUPPORT_URL: Option<&'static str> = None;
-            const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono $(, $cf)*];
+            const CLAP_FEATURES: &'static [ClapFeature] = &[ClapFeature::AudioEffect, ClapFeature::Stereo, ClapFeature::Mono $(, $clap_feature)*];
         }
-        impl Vst3Plugin for $ty {
+        impl Vst3Plugin for $plugin_type {
             const VST3_CLASS_ID: [u8; 16] = *concat!("WBS-", $id, "-Module").as_bytes().first_chunk::<16>().unwrap();
-            const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx $(, $vf)*];
+            const VST3_SUBCATEGORIES: &'static [Vst3SubCategory] = &[Vst3SubCategory::Fx $(, $vst3_category)*];
         }
     };
 }
@@ -355,18 +355,18 @@ mod tests {
     #[test]
     fn parameters_reach_the_dsp() {
         for id in IDS {
-            let mut c = Core::new(id, false);
-            c.apply();
-            let s = c.ins.dsp.settings();
-            for (sp, p) in c.params.specs.iter().zip(&c.params.list) {
-                if sp.band.is_some() || sp.key == "sel" {
+            let mut core = Core::new(id, false);
+            core.apply();
+            let settings = core.insert.dsp.settings();
+            for (specification, parameter) in core.params.specifications.iter().zip(&core.params.list) {
+                if specification.band.is_some() || specification.key == "sel" {
                     continue;
                 }
-                let have = &s[&sp.key];
-                match sp.kind {
-                    Kind::Float { .. } | Kind::Int { .. } => assert!((have.as_f64().unwrap() as f32 - p.plain()).abs() < 1e-3, "{id} {}", sp.key),
-                    Kind::Bool(_) => assert_eq!(have.as_bool(), Some(p.plain() > 0.5), "{id} {}", sp.key),
-                    Kind::Choice(w, _) => assert_eq!(have.as_str(), Some(w[p.plain() as usize]), "{id} {}", sp.key),
+                let have = &settings[&specification.key];
+                match specification.kind {
+                    Kind::Float { .. } | Kind::Int { .. } => assert!((have.as_f64().unwrap() as f32 - parameter.plain()).abs() < 1e-3, "{id} {}", specification.key),
+                    Kind::Bool(_) => assert_eq!(have.as_bool(), Some(parameter.plain() > 0.5), "{id} {}", specification.key),
+                    Kind::Choice(words, _) => assert_eq!(have.as_str(), Some(words[parameter.plain() as usize]), "{id} {}", specification.key),
                 }
             }
         }
@@ -374,37 +374,37 @@ mod tests {
 
     /// The M462P's band parameters land in their own band, and BAND is left where it was.
     #[test]
-    fn m462p_bands() {
-        let mut c = Core::new("M462P", false);
-        c.apply();
+    fn parametric_equaliser_bands() {
+        let mut core = Core::new("M462P", false);
+        core.apply();
         // band 7's gain, through "sel"
-        let i = c.params.specs.iter().position(|s| s.band == Some(7) && s.key == "gain_db").unwrap();
-        c.last[i] = f32::NAN;
-        let mut m = Map::new();
-        m.insert("sel".into(), json!(7));
-        c.ins.dsp.set(&m).unwrap();
-        m.clear();
-        m.insert("gain_db".into(), json!(6.0));
-        c.ins.dsp.set(&m).unwrap();
-        let s = c.ins.dsp.settings();
-        assert_eq!(s["bands"][6]["gain_db"].as_f64(), Some(6.0));
-        assert_eq!(s["bands"][5]["gain_db"].as_f64(), Some(0.0));
-        assert_eq!(c.params.specs.iter().filter(|s| s.band.is_some()).count(), 32 * 5);
+        let index = core.params.specifications.iter().position(|specification| specification.band == Some(7) && specification.key == "gain_db").unwrap();
+        core.last[index] = f32::NAN;
+        let mut change = Map::new();
+        change.insert("sel".into(), json!(7));
+        core.insert.dsp.set(&change).unwrap();
+        change.clear();
+        change.insert("gain_db".into(), json!(6.0));
+        core.insert.dsp.set(&change).unwrap();
+        let settings = core.insert.dsp.settings();
+        assert_eq!(settings["bands"][6]["gain_db"].as_f64(), Some(6.0));
+        assert_eq!(settings["bands"][5]["gain_db"].as_f64(), Some(0.0));
+        assert_eq!(core.params.specifications.iter().filter(|settings| settings.band.is_some()).count(), 32 * 5);
     }
 
     /// A tone through each plugin's DSP comes out finite (and not silent unless the module is meant to).
     #[test]
     fn audio_passes() {
         for id in IDS {
-            let mut c = Core::new(id, false);
-            c.apply();
-            let mut l: Vec<f32> = (0..4800).map(|i| 0.25 * (i as f32 * 0.0654).sin()).collect();
-            let mut r = l.clone();
+            let mut core = Core::new(id, false);
+            core.apply();
+            let mut left: Vec<f32> = (0..4800).map(|sample_index| 0.25 * (sample_index as f32 * 0.0654).sin()).collect();
+            let mut right = left.clone();
             for _ in 0..10 {
-                let mut ch: [&mut [f32]; 2] = [&mut l, &mut r];
-                c.ins.dsp.process(48000, &mut ch);
+                let mut channels: [&mut [f32]; 2] = [&mut left, &mut right];
+                core.insert.dsp.process(48000, &mut channels);
             }
-            assert!(l.iter().chain(&r).all(|s| s.is_finite()), "{id}: not finite");
+            assert!(left.iter().chain(&right).all(|sample| sample.is_finite()), "{id}: not finite");
         }
     }
 }
