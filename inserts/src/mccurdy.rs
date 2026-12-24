@@ -19,10 +19,12 @@
 //!   - IN / OUT: a hard bypass (OUT: the audio passes untouched). The ON / OFF light is lit while powered.
 //!   Each step's corner or shelf gain is solved on the digital filter at the running rate, so every step reads its
 //!   printed decibels at its printed frequency (the tests hold it within ±1 decibel).
-//! - M462S: the McCurdy EQ150 (silver face; photos only, no sheet): HF and LF as the EQ155's (the same 11 legends),
-//!   and one PRES knob of 9 positions: PRES + 8 · 6 · 4 · 2, 0, MLF + 2 · 4 · 6 · 8. PRES is a peak at 3 or 6
-//!   kilohertz (the `3K Hz` / `6K Hz` toggle); MLF (mid-low frequency) is a peak at 500 hertz, a value of this module's
-//!   choosing (the panel gives no frequency). IN / OUT toggle.
+//! - M462S: the McCurdy EQ150 (silver face). Built to the EQ150 sheet (McCurdy Radio's broadcast equipment catalog of
+//!   the 1970s, "EQ150 EQ151 EQ152 Solid-State Variable Equalizers": the specification table and the response curves):
+//!   - HF and LF are the EQ155's 11 positions and frequencies (boost read at 15 kilohertz and 40 hertz, cut at 10
+//!     kilohertz and 100 hertz), but every slope is 6 decibels an octave (first order).
+//!   - PRES + 8 · 6 · 4 · 2: a resonant peak at 3 or 6 kilohertz (the `3K Hz` / `6K Hz` toggle).
+//!   - MLF (mid-low frequency) + 2 · 4 · 6 · 8: a platform (a low shelf) "below 100 hz", read at 100 hertz.
 //! - M462T: the McCurdy three-band filter (navy, model not visible in the photo; no sheet): HF, the mid band and LF, each
 //!   11 positions, 10 · 8 · 6 · 4 · 2 cut, OFF, 2 · 4 · 6 · 8 · 10 boost. HF a shelf read at 15 kilohertz, the mid a
 //!   peak at 6 kilohertz or, with its key latched, 3 kilohertz, LF a shelf read at 40 hertz (as the EQ155's boosts);
@@ -62,11 +64,17 @@ pub const LEVEL_MOST: f64 = 10.0;
 pub const REJECT_FREQUENCY: f64 = 60.0;
 pub const REJECT_DECIBELS: f64 = -40.0;
 pub const REJECT_QUALITY: f64 = 5.0;
-/// The EQ150's PRES frequencies (the toggle) and its MLF, with their Q.
+/// The EQ150's PRES frequencies (the toggle) and their Q.
 pub const PRESENCE_LOW_TOGGLE: f64 = 3_000.0;
 pub const PRESENCE_HIGH_TOGGLE: f64 = 6_000.0;
-pub const MID_LOW_FREQUENCY: f64 = 500.0;
 const EQ150_PEAK_QUALITY: f64 = 1.2;
+/// Where the EQ150's MLF platform is read: the sheet's "platform below 100 hz".
+pub const MID_LOW_READ_AT: f64 = 100.0;
+/// The corners of the EQ150's boost shelves that stay where they are at every step (fitted to the sheet's curves, whose
+/// steps all run together away from the platform), in hertz.
+const EQ150_HIGH_SHELF_CORNER: f64 = 1_700.0;
+const EQ150_LOW_SHELF_CORNER: f64 = 360.0;
+const EQ150_MID_LOW_CORNER: f64 = 1_270.0;
 /// The three-band filter's mid band: 6 kilohertz, or 3 kilohertz with its key latched, and its Q.
 const THREE_BAND_MIDDLE_QUALITY: f64 = 1.0;
 
@@ -170,6 +178,38 @@ impl Section {
         Section::normalised([(1.0 + cosine) / 2.0, -(1.0 + cosine), (1.0 + cosine) / 2.0], [1.0 + bandwidth, -2.0 * cosine, 1.0 - bandwidth])
     }
 
+    /// The bilinear transform's warped term of `frequency` at `rate`.
+    fn warped(rate: f64, frequency: f64) -> f64 {
+        (PI * frequency.clamp(1.0, rate * 0.49) / rate).tan()
+    }
+
+    /// A first-order (6 decibels an octave) low pass with its corner at `frequency`.
+    pub fn low_pass_first_order(rate: f64, frequency: f64) -> Section {
+        let corner = Section::warped(rate, frequency);
+        Section::normalised([corner, corner, 0.0], [1.0 + corner, corner - 1.0, 0.0])
+    }
+
+    /// A first-order high pass with its corner at `frequency`.
+    pub fn high_pass_first_order(rate: f64, frequency: f64) -> Section {
+        let corner = Section::warped(rate, frequency);
+        Section::normalised([1.0, -1.0, 0.0], [1.0 + corner, corner - 1.0, 0.0])
+    }
+
+    /// A first-order low shelf: `gain_decibels` at 0 hertz, flat at the top, its upper corner at `corner_frequency`.
+    pub fn low_shelf_first_order(rate: f64, corner_frequency: f64, gain_decibels: f64) -> Section {
+        let zero = Section::warped(rate, corner_frequency);
+        let pole = zero / 10f64.powf(gain_decibels / 20.0);
+        Section::normalised([1.0 + zero, zero - 1.0, 0.0], [1.0 + pole, pole - 1.0, 0.0])
+    }
+
+    /// A first-order high shelf: flat at 0 hertz, `gain_decibels` at the top, its lower corner at `corner_frequency`.
+    pub fn high_shelf_first_order(rate: f64, corner_frequency: f64, gain_decibels: f64) -> Section {
+        let gain = 10f64.powf(gain_decibels / 20.0);
+        let zero = Section::warped(rate, corner_frequency);
+        let pole = zero * gain;
+        Section::normalised([gain * (1.0 + zero), gain * (zero - 1.0), 0.0], [1.0 + pole, pole - 1.0, 0.0])
+    }
+
     /// The section's gain at `frequency`, in decibels (its transfer function on the unit circle).
     pub fn decibels_at(&self, rate: f64, frequency: f64) -> f64 {
         let angle = 2.0 * PI * frequency / rate;
@@ -232,6 +272,38 @@ pub fn low_step(rate: f64, decibels: f64) -> Section {
     } else {
         Section::FLAT
     }
+}
+
+/// The section of the EQ150's HF switch at `decibels`, 6 decibels an octave (cut read at 10 kilohertz, boost at 15 kilohertz).
+pub fn high_step_150(rate: f64, decibels: f64) -> Section {
+    if decibels < 0.0 {
+        let corner = solve(decibels, 100.0, rate * 0.49, |corner| Section::low_pass_first_order(rate, corner).decibels_at(rate, HIGH_CUT_READ_AT));
+        Section::low_pass_first_order(rate, corner)
+    } else if decibels > 0.0 {
+        let shelf = |gain: f64| Section::high_shelf_first_order(rate, EQ150_HIGH_SHELF_CORNER, gain);
+        shelf(solve(decibels, 0.01, 4.0 * decibels + 12.0, |gain| shelf(gain).decibels_at(rate, HIGH_BOOST_READ_AT)))
+    } else {
+        Section::FLAT
+    }
+}
+
+/// The section of the EQ150's LF switch at `decibels`, 6 decibels an octave (cut read at 100 hertz, boost at 40 hertz).
+pub fn low_step_150(rate: f64, decibels: f64) -> Section {
+    if decibels < 0.0 {
+        let reciprocal = solve(decibels, 1.0 / 5_000.0, 1.0 / 5.0, |reciprocal| Section::high_pass_first_order(rate, 1.0 / reciprocal).decibels_at(rate, LOW_CUT_READ_AT));
+        Section::high_pass_first_order(rate, 1.0 / reciprocal)
+    } else if decibels > 0.0 {
+        let shelf = |gain: f64| Section::low_shelf_first_order(rate, EQ150_LOW_SHELF_CORNER, gain);
+        shelf(solve(decibels, 0.01, 4.0 * decibels + 12.0, |gain| shelf(gain).decibels_at(rate, LOW_BOOST_READ_AT)))
+    } else {
+        Section::FLAT
+    }
+}
+
+/// The section of the EQ150's MLF platform: `decibels` (above 0) below 100 hertz.
+pub fn mid_low_platform(rate: f64, decibels: f64) -> Section {
+    let shelf = |gain: f64| Section::low_shelf_first_order(rate, EQ150_MID_LOW_CORNER, gain);
+    shelf(solve(decibels, 0.01, 4.0 * decibels + 12.0, |gain| shelf(gain).decibels_at(rate, MID_LOW_READ_AT)))
 }
 
 /// A shelf whose reading at `read_at` is `decibels`, boost or cut (the three-band filter's HF and LF).
@@ -409,10 +481,10 @@ impl Equaliser150 {
         equaliser
     }
 
-    /// Where the PRES knob peaks: the toggle's frequency on the PRES side, MLF on the other.
+    /// The frequency the PRES knob acts at: the toggle's peak on the PRES side, the platform's reading on the MLF side.
     pub fn presence_centre(&self) -> f64 {
         if self.presence_step > 4 {
-            MID_LOW_FREQUENCY
+            MID_LOW_READ_AT
         } else if self.presence_high {
             PRESENCE_HIGH_TOGGLE
         } else {
@@ -422,10 +494,11 @@ impl Equaliser150 {
 
     fn design(&mut self) {
         let rate = self.rate as f64;
+        let amount = PRESENCE_KNOB_DECIBELS[self.presence_step];
         self.bank.sections = vec![
-            high_step(rate, SHELF_STEP_DECIBELS[self.high_step]),
-            low_step(rate, SHELF_STEP_DECIBELS[self.low_step]),
-            Section::peaking(rate, self.presence_centre(), EQ150_PEAK_QUALITY, PRESENCE_KNOB_DECIBELS[self.presence_step]),
+            high_step_150(rate, SHELF_STEP_DECIBELS[self.high_step]),
+            low_step_150(rate, SHELF_STEP_DECIBELS[self.low_step]),
+            if self.presence_step > 4 { mid_low_platform(rate, amount) } else { Section::peaking(rate, self.presence_centre(), EQ150_PEAK_QUALITY, amount) },
         ];
     }
 
@@ -699,7 +772,7 @@ mod tests {
         }
     }
 
-    /// The EQ150: HF and LF as the EQ155's; PRES peaks at 3 or 6 kilohertz by the toggle, MLF at 500 hertz.
+    /// The EQ150: HF and LF at the EQ155's frequencies; PRES peaks at 3 or 6 kilohertz by the toggle, MLF is a platform read at 100 hertz.
     #[test]
     fn the_equaliser_150_reads_its_legends() {
         let mut equaliser = Equaliser150::new();
@@ -714,13 +787,33 @@ mod tests {
         for position in 0..9 {
             for high in [false, true] {
                 equaliser.set(&settings(json!({"presence_step": position, "presence_high": high}))).unwrap();
-                let centre = if position > 4 { MID_LOW_FREQUENCY } else if high { PRESENCE_HIGH_TOGGLE } else { PRESENCE_LOW_TOGGLE };
+                let centre = if position > 4 { MID_LOW_READ_AT } else if high { PRESENCE_HIGH_TOGGLE } else { PRESENCE_LOW_TOGGLE };
                 within(&format!("EQ150 PRES {position}, 6K {high}"), equaliser.decibels_at(centre), PRESENCE_KNOB_DECIBELS[position]);
             }
         }
         let mut measured = Equaliser150::new();
         measured.set(&settings(json!({"presence_step": 0, "presence_high": true}))).unwrap();
         within("EQ150 PRES +8 at 6K, measured", measured_decibels(&mut measured, PRESENCE_HIGH_TOGGLE), 8.0);
+    }
+
+    /// The EQ150 sheet's response curves, read off the plots: the platform, the 6 decibels an octave slopes, the peaks' width.
+    #[test]
+    fn the_equaliser_150_follows_the_sheet_curves() {
+        let curves: [(Value, &[(f64, f64)]); 6] = [
+            (json!({"presence_step": 8}), &[(40.0, 8.0), (200.0, 7.4), (400.0, 6.0), (800.0, 4.0), (2_000.0, 1.5), (7_000.0, 0.0)]),
+            (json!({"low_step": 10}), &[(20.0, 10.0), (100.0, 7.8), (200.0, 4.6), (2_000.0, 0.0)]),
+            (json!({"high_step": 10}), &[(500.0, 0.0), (2_000.0, 2.9), (5_000.0, 7.2), (10_000.0, 9.2), (20_000.0, 10.0)]),
+            (json!({"presence_step": 0}), &[(1_000.0, 0.7), (2_000.0, 4.2), (5_000.0, 3.8), (10_000.0, 0.6)]),
+            (json!({"high_step": 0}), &[(1_800.0, -3.0), (10_000.0, -15.0)]),
+            (json!({"low_step": 0}), &[(100.0, -15.0), (50.0, -21.0)]),
+        ];
+        for (changes, points) in curves {
+            let mut equaliser = Equaliser150::new();
+            equaliser.set(&settings(changes.clone())).unwrap();
+            for &(frequency, want) in points {
+                within(&format!("EQ150 {changes} at {frequency} Hz"), equaliser.decibels_at(frequency), want);
+            }
+        }
     }
 
     /// The three-band filter: each band ±10 in steps of 2, OFF flat; the mid at 6 or (key latched) 3 kilohertz.
