@@ -70,7 +70,7 @@ impl Wiring for Wired<'_> {
 
     fn meter(&self, name: &str) -> f32 {
         if let Ok(meters) = self.shared.meters.try_lock() {
-            if let Some((_, value)) = meters.iter().find(|(name, _)| name == name) {
+            if let Some((_, value)) = meters.iter().find(|(meter_name, _)| meter_name == name) {
                 return *value;
             }
         }
@@ -140,5 +140,17 @@ mod tests {
                 assert!(wired.bind(key).is_some() || (id, key) == ("M402G", "flat"), "{id}: {key} has no parameter");
             }
         }
+    }
+
+    /// Each meter name reads its own entry, wherever it sits in the list; a name with no entry reads nothing.
+    #[test]
+    fn each_meter_reads_its_own_entry() {
+        let parameters = ModuleParameters::new(crate::IDS[0], false);
+        let shared = Shared::default();
+        *shared.meters.lock().unwrap() = vec![("first".to_string(), 0.25), ("second".to_string(), 0.75)];
+        let wired = Wired { parameters: &parameters, shared: &shared };
+        assert_eq!(wired.meter("second"), 0.75);
+        assert_eq!(wired.meter("first"), 0.25);
+        assert_eq!(wired.meter("absent"), 0.0);
     }
 }
