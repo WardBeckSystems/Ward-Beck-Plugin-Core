@@ -28,8 +28,15 @@ on:
       APPLE_TEAM_ID: { required: false }
       APPLE_APP_PASSWORD: { required: false }
 
+# Job build runs the code of every dependency (build scripts), so it reads only; job release alone may write.
+# The caller grants contents: write, which is the ceiling of both.
 permissions:
-  contents: write
+  contents: read
+
+env:
+  # The commit of Plugin-Core that the licence and the uninstallers come from (never a moving branch).
+  # Move it when LICENSE-PLUGINS.txt or uninstall/ changes.
+  PLUGIN_CORE_FILES: d79e683b3e7899864780b6a91e28703852b02acc
 
 jobs:
   build:
@@ -48,8 +55,9 @@ jobs:
         shell: bash
         working-directory: SOFTWARE/plugin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           lfs: false
           sparse-checkout: SOFTWARE/plugin
       - name: Linux libraries
@@ -58,10 +66,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libgl-dev libjack-dev libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev \
             libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev libxcb-shape0-dev libxcb-xfixes0-dev
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1; the toolchain is the input below
         with:
+          toolchain: stable
           targets: ${{ runner.os == 'macOS' && 'x86_64-apple-darwin,aarch64-apple-darwin' || '' }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: SOFTWARE/plugin
       - name: Test the DSP
@@ -133,10 +142,10 @@ jobs:
           rm -rf notarize notarize.zip
       - name: Zip
         run: |
-          curl -fsSL https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/main/LICENSE-PLUGINS.txt -o LICENSE.txt
+          curl -fsSL "https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/$PLUGIN_CORE_FILES/LICENSE-PLUGINS.txt" -o LICENSE.txt
           # the uninstaller for this OS (Plugin-Core uninstall/), filled in for this plug-in
           code=$(echo ${{ inputs.crate }} | sed 's/^wbs-//' | tr a-z A-Z)
-          mkdir -p un; raw=https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/main/uninstall
+          mkdir -p un; raw=https://raw.githubusercontent.com/WardBeckSystems/Ward-Beck-Plugin-Core/$PLUGIN_CORE_FILES/uninstall
           case "$RUNNER_OS" in
             Windows) for f in uninstall.ps1 uninstall.cmd; do curl -fsSL "$raw/$f" -o "un/$f"; done ;;
             macOS)   curl -fsSL "$raw/uninstall.sh" -o un/uninstall.command ;;
@@ -152,7 +161,7 @@ jobs:
             z "$here/${{ inputs.crate }}-${{ matrix.name }}-${f##*.}.zip" target/bundled "$f"
           done
           z "$here/${{ inputs.crate }}-${{ matrix.name }}-standalone.zip" target/standalone .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ${{ inputs.crate }}-${{ matrix.name }}
           path: SOFTWARE/plugin/*.zip
@@ -160,8 +169,10 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
