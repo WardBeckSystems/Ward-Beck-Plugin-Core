@@ -99,7 +99,9 @@ the XTM Data tab, Discovery and the Receivers' MoIP picker. Any flow the Tap mak
 | Parameters | 3 (SEND, RETURN, RETURN LEVEL), plus the SEND UUID and the FROM choice saved in the state |
 | Formats | VST3, CLAP, standalone |
 | IDs | CLAP `ca.ward-beck.mxl-bridge`; VST3 class `WBS-MXL-Bridge01` |
-| Version | 26.12.7 |
+| Version | 26.12.22 |
+| MIDI | no MIDI input or output |
+| Check-in | tells the Audio Tap on this computer that it runs ([docs/HTTP-API.md](../docs/HTTP-API.md)) |
 
 ## Troubleshooting
 

@@ -6,6 +6,18 @@ Every Ward-Beck module plugin, and what they share. **The plugins are free**: no
 activation, nothing locked ([LICENSE-PLUGINS.txt](LICENSE-PLUGINS.txt)). Each plugin lives in its own module repo
 (`MODULES.<CATEGORY>.<Mxxx>`, folder `SOFTWARE/plugin`) and depends on this repo's panel kit.
 
+## New features (newest first)
+
+| Date | Feature |
+|---|---|
+| 2026-12-23 | McCurdy EQ150 insert (M462S) agrees with its data sheet: the MLF band reads at 100 Hz; the HF and LF slopes are 6 dB each octave. |
+| 2026-12-20 | New inserts: M406K McCURDY COMPRESSOR, and the McCurdy filters M462N, M462D, M462S and M462T. |
+| 2026-12-19 | Each plugin in this repository checks in with the local Audio Tap ([docs/HTTP-API.md](docs/HTTP-API.md)). |
+| 2026-12-17 | NRC (National Research Council Canada) time signal in `web-dsp/`; M465M and M465T plate reverbs. |
+| 2026-12-14 | The `wbs-modules` bundle (11 plugins), `wbs-ltc-gen`, and MXL Bridge track names from REAPER. |
+
+**For developers:** [plugin contract](docs/PLUGIN-CONTRACT.md) · [HTTP (HyperText Transfer Protocol) API (Application Programming Interface)](docs/HTTP-API.md) · [MIDI (Musical Instrument Digital Interface) support](docs/MIDI.md) · [MXL (Media eXchange Layer) bridge](docs/MXL-BRIDGE.md).
+
 ## Plugins
 
 | Module | Plugin | Year | Source | Download (VST3, CLAP and standalone: Windows, macOS, Linux) |
@@ -25,7 +37,7 @@ Each plugin is one Rust crate: the module's signal path (`dsp`, also run by the
 the module's face as the XTM draws it. Every panel carries the WBS logo bottom right (a link to
 [ward-beck.ca](https://ward-beck.ca)).
 
-**In this repo** (2026-12-14):
+**Bundles in this repository:**
 
 | Bundle | Plugins | Source |
 |---|---|---|
@@ -117,6 +129,12 @@ and it builds Windows, macOS and Linux and publishes the release.
 | `mxl/` | `wbs-mxl`: MXL flows for the plugins. `Writer` puts a plugin's audio into an MXL flow (the open libmxl continuous layout, domain "Ward-Beck Plugins", Active while held), `Reader` plays any flow back (the Tap's own rings too), behind its writer, resampled and drift-corrected. Real-time safe. [docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) |
 | `bridge/` | **WBS MXL Bridge** (`wbs-mxl-bridge`): the conduit plugin. SEND puts the track into its own MXL flow, RETURN plays any MXL flow into the track (the Audio Tap's program bus, a Bit Spitter, a POD-33 tone, another plugin's SEND), so the Audio Tap and XTM route to and from the DAW. `cargo xtask bundle wbs-mxl-bridge --release` |
 | `panel/` | `wbs-panel`: module front panels for plugin editors, drawn with egui (no images, sharp at any size). `Rack` draws a module's face as the XTM ([xtm.wbsps.ca](https://xtm.wbsps.ca)) draws it, from the `face.json` beside each plugin crate, which the XTM's `tools/plugin-faces.mjs` writes from the same panel definition the website uses (`node tools/plugin-faces.mjs --check` tells when one is stale): the Ward-Beck.ca rack grey with silver trims, the brand top left, a Robertson screw top centre, the model number top right, what it does at the foot; ribbed Bakelite knobs with coloured caps (and the winged rings of concentric pairs), push keys, lamps, engraving and wires, the edgewise VU; the WBS logo bottom right, a link to ward-beck.ca. Each plugin wires the face's settings to its parameters (`Wiring`). `Face` is the earlier kit, after the concept drawing in `art/`, still used by SONIC and the MXL bridge. The engraving is set in Liberation Sans Bold (`panel/fonts`, SIL Open Font License). |
+| `inserts/` | `wbs-inserts`: the module DSP (Digital Signal Processing) behind one trait (`Dsp`), and chains of modules by name. The Audio Tap and the XTM use it. |
+| `filter-design/` | `wbs-filter-design`: the filter sections that the DSP modules share. |
+| `web-dsp/` | `wbs-web-dsp`: the inserts and the NRC time signal for the browser. |
+| `modules/`, `ltc/` | The `wbs-modules` and `wbs-ltc-gen` bundles. |
+| `xtask/` | `cargo xtask bundle`. |
+| `uninstall/` | Scripts that remove the plugins ([uninstall/README.md](uninstall/README.md)). |
 | `art/` | `concept-rack-gemini.svg`: the concept rendering of the M582C / M584 / M456 / M407 rack the earlier `Face` kit follows (a concept drawing, not archive evidence). |
 | `build-shims/linux/` | pkg-config shims for building on a machine without `libx11-xcb-dev` / `libjack-dev` (run `build-shims/linux/links.sh` once, then `PKG_CONFIG_PATH=build-shims/linux LIBRARY_PATH=build-shims/linux/lib`). |
 | `.github/workflows/` | `plugin-release.yml`: the release build every module repo calls. |

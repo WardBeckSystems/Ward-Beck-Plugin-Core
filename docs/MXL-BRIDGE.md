@@ -32,7 +32,7 @@ in the audio path.
 6. **A shared crate, not code in each plugin.** `wbs-mxl` (this repo, `mxl/`): `Writer` and `Reader`, no
    nih-plug, no Tap code, only `memmap2` and `libc`/`windows` file locking. Every module plugin, the bridge, and
    later the Pro Tools builds use the same crate; the format is written in one place.
-7. **The writer.** `Writer::create(domain, uuid, label, channels, rate, ring_len)` makes the folder, writes
+7. **The writer.** `Writer::create(base, &FlowSpec)` makes the folder, writes
    `flow_def.json` (NMOS-style: id, label, format audio, media_type audio/float32, sample_rate {numerator,
    denominator}, channel_count, bit_depth 32, domain id and label), the 2,064-byte `data` header and the
    zeroed `channels` ring, takes the lock and maps `data` and `channels` read-write.
@@ -41,8 +41,8 @@ in the audio path.
    syscalls, no locks in `process()`: the maps were made in `initialize()`.
 9. **Ring size.** 10 seconds at the host's rate (480,000 frames at 48 kHz), the same as the Tap's rings, so
    XTM's eye and the Tap's 10-second views work on plugin flows as they are.
-10. **The reader.** `Reader::open(flow)` finds a flow by UUID, folder or label in any domain, detects its layout,
-    maps the ring read-only and reads the writer's head (0xC8 index modulo the ring, or `ring.header`'s head).
+10. **The reader.** `find_flow(base, key)` finds a flow by UUID, folder or label in any domain and detects its
+    layout. `Reader::open(&flow)` maps the ring read-only and reads the writer's head (0xC8 index modulo the ring, or `ring.header`'s head).
 11. **Reading behind the writer.** The reader keeps its own cursor a fixed latency behind the writer's head
     (default 2,048 frames, about 43 ms at 48 kHz) and advances it by each block. If the distance leaves its
     window (the writer stalled, restarted or jumped), it snaps back to head minus latency. That is how the Tap's
