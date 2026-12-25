@@ -171,6 +171,12 @@ pub fn media_index(nanoseconds: u64, rate: u32) -> u64 {
 impl Writer {
     /// Makes `<base>/domain-wbs-plugins/<id>.mxl-flow` (and the domain) and maps it.
     pub fn create(base: &Path, specification: &FlowSpec) -> io::Result<Writer> {
+        let channel_count = specification.channels.max(1);
+        let ring_length =
+            if specification.ring_len > 0 { specification.ring_len } else { RING_SECONDS * specification.rate.max(1) as usize };
+        // Refused before anything is made on disk.
+        let ring_size = ring_bytes(channel_count, ring_length)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the ring is too large"))?;
         let domain = base.join(PLUGINS_DOMAIN);
         fs::create_dir_all(&domain)?;
         let domain_definition_path = domain.join("domain_def.json");
@@ -182,9 +188,6 @@ impl Writer {
             });
             fs::write(&domain_definition_path, serde_json::to_vec_pretty(&domain_definition).unwrap_or_default())?;
         }
-        let channel_count = specification.channels.max(1);
-        let ring_length =
-            if specification.ring_len > 0 { specification.ring_len } else { RING_SECONDS * specification.rate.max(1) as usize };
         let directory = domain.join(format!("{}.mxl-flow", specification.id));
         fs::create_dir_all(&directory)?;
         let flow_definition = json!({
@@ -227,7 +230,7 @@ impl Writer {
             }
         }
         let ring_path = directory.join("channels");
-        let wanted_size = (channel_count * ring_length * 4) as u64;
+        let wanted_size = ring_size as u64;
         if fs::metadata(&ring_path).map(|metadata| metadata.len() != wanted_size).unwrap_or(true) {
             // a new file of the new size renamed over the old one: maps of the old keep their own
             let new_ring_path = directory.join("channels.new");
@@ -238,7 +241,7 @@ impl Writer {
         }
         let ring_file = OpenOptions::new().read(true).write(true).open(&ring_path)?;
         let header = unsafe { MmapOptions::new().len(DATA_HEADER_LENGTH).map_mut(&lock)? };
-        let ring = unsafe { MmapOptions::new().len(channel_count * ring_length * 4).map_mut(&ring_file)? };
+        let ring = unsafe { MmapOptions::new().len(ring_size).map_mut(&ring_file)? };
         let rate = specification.rate.max(1);
         Ok(Writer {
             directory,
@@ -334,6 +337,12 @@ impl Drop for Writer {
             let _ = fs::remove_dir_all(&self.directory);
         }
     }
+}
+
+/// Bytes in a planar ring of 32-bit float samples; None when the product does not fit (the counts come from files
+/// any process can write, and a wrapped product would pass the size check with a ring far too short).
+fn ring_bytes(channel_count: usize, ring_length: usize) -> Option<usize> {
+    channel_count.checked_mul(ring_length)?.checked_mul(std::mem::size_of::<f32>())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -486,7 +495,7 @@ pub fn flow_at(directory: &Path, domain: &str) -> Option<FlowInfo> {
     } else {
         return None;
     };
-    if channels == 0 || ring_length == 0 || rate == 0 {
+    if channels == 0 || ring_length == 0 || rate == 0 || ring_bytes(channels, ring_length).is_none() {
         return None;
     }
     Some(FlowInfo {
@@ -597,7 +606,9 @@ impl Reader {
         };
         let header_file = File::open(flow.dir.join(header_name))?;
         let ring_file = File::open(flow.dir.join(ring_name))?;
-        let needed_size = flow.channels * flow.ring_len * 4;
+        // `FlowInfo`'s fields are public: it need not have come from `flow_at`.
+        let needed_size = ring_bytes(flow.channels, flow.ring_len)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "the ring is too large"))?;
         if (ring_file.metadata()?.len() as usize) < needed_size {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "the ring is shorter than its header says"));
         }
@@ -883,6 +894,39 @@ mod tests {
         }
         assert_eq!(reader.state(), ReadState::Waiting);
         assert!(out.iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn a_ring_size_that_would_wrap_is_refused() {
+        let base = scratch("wrap");
+        let flow_folder = base.join("domain-wbs-dmf-01").join("huge");
+        fs::create_dir_all(&flow_folder).unwrap();
+        // channel count × 4 frames × 4 bytes wraps to 0, which any ring file is long enough for
+        let channel_count = 1usize << (usize::BITS - 4);
+        fs::write(flow_folder.join("flow_def.json"), format!(r#"{{"id":"huge","channel_count":{channel_count}}}"#)).unwrap();
+        let mut header = vec![0u8; 0x90];
+        header[0x8C..0x90].copy_from_slice(&4u32.to_le_bytes());
+        fs::write(flow_folder.join("data"), &header).unwrap();
+        fs::write(flow_folder.join("channels"), [0u8; 16]).unwrap();
+        assert_eq!(flow_at(&flow_folder, "domain"), None);
+
+        let flow = FlowInfo {
+            id: "huge".into(),
+            label: "huge".into(),
+            domain: String::new(),
+            dir: flow_folder,
+            layout: Layout::Continuous,
+            channels: channel_count,
+            rate: 48000,
+            ring_len: 4,
+        };
+        assert_eq!(Reader::open(&flow).err().map(|error| error.kind()), Some(io::ErrorKind::InvalidData));
+
+        let id = new_uuid();
+        let refused = Writer::create(&base, &test_flow(&id, channel_count, 4));
+        assert_eq!(refused.err().map(|error| error.kind()), Some(io::ErrorKind::InvalidInput));
+        assert!(!base.join(PLUGINS_DOMAIN).exists(), "nothing is made for a refused writer");
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
