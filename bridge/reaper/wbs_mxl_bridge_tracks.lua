@@ -19,9 +19,38 @@
 -- Or run it once from Actions ▸ Load ReaScript; it keeps running until REAPER quits.
 --
 -- MXL root: WBS_SHM_BASE, else /dev/shm/mxl (Linux), <TMPDIR>/mxl (macOS), <TEMP>\mxl (Windows): as wbs-mxl.
+-- On Linux another user may have made /dev/shm/mxl first: then it is /dev/shm/mxl-<user number>, as wbs-mxl has it.
 
 local PERIOD = 1.0      -- seconds between passes
 local UUID_TTL = 10.0   -- seconds a plugin's UUID is trusted before its state is read again
+
+-- Linux: the shared folder when it is private (a real folder of this user, or of root that others may not write),
+-- else this user's own beside it. nil while there is none. Why: a link another user left there would have this script
+-- write over any file of this user's.
+local linux_root_found = nil
+local function linux_root()
+  if linux_root_found then return linux_root_found end
+  local function output_of(command)
+    local pipe = io.popen(command .. " 2>/dev/null")
+    if not pipe then return "" end
+    local output = pipe:read("*a") or ""
+    pipe:close()
+    return output
+  end
+  local user = output_of("id -u"):match("%d+")
+  if not user then return nil end
+  for _, folder in ipairs({ "/dev/shm/mxl", "/dev/shm/mxl-" .. user }) do
+    -- stat does not follow a link: a link is reported as a link
+    local owner, mode, kind = output_of("LC_ALL=C stat -c '%u %a %F' " .. folder):match("(%d+) (%d+) ([%a ]+)")
+    if not owner then return nil end -- not made yet: no flow is in it, look again later
+    local others_may_write = math.floor(tonumber(mode) % 10 / 2) % 2 == 1
+    if kind == "directory" and (owner == user or (owner == "0" and not others_may_write)) then
+      linux_root_found = folder
+      return folder
+    end
+  end
+  return nil
+end
 
 local function mxl_root()
   local env = os.getenv("WBS_SHM_BASE")
@@ -34,11 +63,14 @@ local function mxl_root()
     if t:sub(-1) ~= "/" then t = t .. "/" end
     return t .. "mxl"
   end
-  return "/dev/shm/mxl"
+  return linux_root()
 end
 
 local SEP = package.config:sub(1, 1)
-local DOMAIN = mxl_root() .. SEP .. "domain-wbs-plugins" .. SEP
+local function domain_folder()
+  local root = mxl_root()
+  return root and (root .. SEP .. "domain-wbs-plugins" .. SEP)
+end
 
 -- base64 (the plugin state REAPER hands out)
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
@@ -116,7 +148,8 @@ local function pass()
             c = { id = send_flow(tr, j), at = now }
             uuids[guid] = c
           end
-          local dir = c.id and (DOMAIN .. c.id .. ".mxl-flow" .. SEP)
+          local domain = c.id and domain_folder()
+          local dir = domain and (domain .. c.id .. ".mxl-flow" .. SEP)
           if dir and exists(dir .. "flow_def.json") then
             local number = math.floor(reaper.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER"))
             local _, name = reaper.GetSetMediaTrackInfo_String(tr, "P_NAME", "", false)

@@ -8,7 +8,11 @@ in the audio path.
 ## Analysis: twenty steps
 
 1. **What MXL is here.** MXL (EBU DMF) flows live in shared memory under `<shm>/<domain>/<flow>/`:
-   `/dev/shm/mxl` on Linux, `<temp>/mxl` on macOS and Windows, `WBS_SHM_BASE` overrides. A flow is planar
+   `/dev/shm/mxl` on Linux, `<temp>/mxl` on macOS and Windows, `WBS_SHM_BASE` overrides. The folder is used only
+   when it is private: a real folder (not a symbolic link) of this user or of root that others cannot write. A
+   missing folder is made with mode 0755; this user's own folder loses group and others write permission. When
+   another user holds `/dev/shm/mxl`, this user's flows are in `/dev/shm/mxl-<user number>`; writers open every
+   file with `O_NOFOLLOW`. A flow is planar
    Float32 audio in a ring, timed against TAI (SMPTE 2059-1).
 2. **Two layouts exist, and the bridge reads both.** The Tap's own flows are `ring.header` (64 bytes, magic
    `MXL1`; write head at 8, sample rate at 44, channels at 48, ring length at 52) and `ring.data`. Flows that

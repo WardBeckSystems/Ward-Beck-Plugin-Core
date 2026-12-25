@@ -29,7 +29,8 @@ when it is there and falls back to `dummy` (no audio in or out). On Linux `--bac
 but JACK. `--help` lists the rest. With `dummy` the SEND flow is still made, so the Tap can see it.
 
 The MXL root is `/dev/shm/mxl` on Linux and `<temp>/mxl` on macOS and Windows; `WBS_SHM_BASE` overrides it. The
-Audio Tap and the plugin must use the same root.
+Audio Tap and the plugin must use the same root. On Linux, when another user holds `/dev/shm/mxl`, the root is
+`/dev/shm/mxl-<user number>` (see [docs/MXL-BRIDGE.md](../docs/MXL-BRIDGE.md)).
 
 ## The panel
 

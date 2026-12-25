@@ -42,15 +42,89 @@ pub const RING_SECONDS: usize = 10;
 
 /// The MXL shared-memory root: `/dev/shm/mxl` on Linux, `<temp>/mxl` elsewhere, `WBS_SHM_BASE` overrides
 /// (the same rule as the Audio Tap's shared memory base).
+///
+/// Every user of a machine may make `/dev/shm/mxl` first, and fill it with symbolic links. So the folder is used
+/// only when it is private ([`is_private_folder`]); else this user has its own, `mxl-<user number>` beside it.
 pub fn shm_base() -> PathBuf {
     if let Ok(overridden_base) = std::env::var("WBS_SHM_BASE") {
         return PathBuf::from(overridden_base);
     }
     if cfg!(target_os = "linux") {
-        PathBuf::from("/dev/shm/mxl")
+        private_base(Path::new("/dev/shm/mxl"))
     } else {
-        std::env::temp_dir().join("mxl")
+        private_base(&std::env::temp_dir().join("mxl"))
     }
+}
+
+/// `shared` when it is private (made now when absent, so nobody else can make it later), else this user's own folder
+/// beside it, else a path where nothing can be made or read.
+fn private_base(shared: &Path) -> PathBuf {
+    if claim_private_folder(shared) {
+        return shared.to_path_buf();
+    }
+    #[cfg(unix)]
+    {
+        let own = shared.with_file_name(format!("mxl-{}", unsafe { libc::geteuid() }));
+        if claim_private_folder(&own) {
+            return own;
+        }
+    }
+    PathBuf::from("/dev/null/mxl")
+}
+
+/// Makes `folder` (mode 0755) when it is absent, and says whether it is private ([`is_private_folder`]).
+pub fn claim_private_folder(folder: &Path) -> bool {
+    if let Some(parent) = folder.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o755);
+    }
+    // It may be there already: what is there is judged below.
+    let _ = builder.create(folder);
+    is_private_folder(folder)
+}
+
+/// Whether `folder` is a real folder (not a symbolic link) that only this user or root can change. This user's own
+/// folder that the group or others may write loses that permission here.
+pub fn is_private_folder(folder: &Path) -> bool {
+    let Ok(metadata) = fs::symlink_metadata(folder) else { return false };
+    if !metadata.is_dir() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let mode = metadata.mode();
+        if metadata.uid() == unsafe { libc::geteuid() } {
+            mode & 0o022 == 0 || fs::set_permissions(folder, fs::Permissions::from_mode(mode & 0o7755)).is_ok()
+        } else {
+            metadata.uid() == 0 && mode & 0o002 == 0
+        }
+    }
+    #[cfg(not(unix))]
+    true
+}
+
+/// How every file of a flow is opened: a symbolic link in the file's place is refused (the `O_NOFOLLOW` flag).
+fn open_options() -> OpenOptions {
+    #[allow(unused_mut)]
+    let mut options = OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW);
+    }
+    options
+}
+
+/// Writes a whole small file, never through a symbolic link.
+fn write_file(path: &Path, contents: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    open_options().write(true).create(true).truncate(true).open(path)?.write_all(contents)
 }
 
 /// Nanoseconds on the TAI (International Atomic Time) scale (UTC (Coordinated Universal Time) + 37 seconds), as
@@ -178,7 +252,13 @@ impl Writer {
         let ring_size = ring_bytes(channel_count, ring_length)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the ring is too large"))?;
         let domain = base.join(PLUGINS_DOMAIN);
-        fs::create_dir_all(&domain)?;
+        let directory = domain.join(format!("{}.mxl-flow", specification.id));
+        for folder in [base, &domain, &directory] {
+            if !claim_private_folder(folder) {
+                let reason = format!("{} is not this user's own folder", folder.display());
+                return Err(io::Error::new(io::ErrorKind::PermissionDenied, reason));
+            }
+        }
         let domain_definition_path = domain.join("domain_def.json");
         if !domain_definition_path.exists() {
             let domain_definition = json!({
@@ -186,10 +266,8 @@ impl Writer {
                 "label": PLUGINS_DOMAIN_LABEL,
                 "description": "Ward-Beck VST3 / CLAP plugins: each instance's SEND flow (docs/MXL-BRIDGE.md in Ward-Beck-Plugin-Core)",
             });
-            fs::write(&domain_definition_path, serde_json::to_vec_pretty(&domain_definition).unwrap_or_default())?;
+            write_file(&domain_definition_path, &serde_json::to_vec_pretty(&domain_definition).unwrap_or_default())?;
         }
-        let directory = domain.join(format!("{}.mxl-flow", specification.id));
-        fs::create_dir_all(&directory)?;
         let flow_definition = json!({
             "id": specification.id,
             "label": specification.label,
@@ -207,12 +285,12 @@ impl Writer {
         // Nothing here ever shrinks a file in place: a reader (the Tap, another plugin) mapping it would die of a bus
         // error signal.
         let data_path = directory.join("data");
-        let lock = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&data_path)?;
+        let lock = open_options().read(true).write(true).create(true).truncate(false).open(&data_path)?;
         // Another instance holding this flow is a second copy of the same plugin state: it writes its own flow.
         // Checked before anything is written, so it never touches the flow the other one is writing.
         lock.try_lock().map_err(|_| io::Error::new(io::ErrorKind::AddrInUse, "the flow is held by another writer"))?;
         // After the lock: a copy that wrote it first took the track's name off the flow of the instance that plays.
-        fs::write(directory.join("flow_def.json"), serde_json::to_vec_pretty(&flow_definition).unwrap_or_default())?;
+        write_file(&directory.join("flow_def.json"), &serde_json::to_vec_pretty(&flow_definition).unwrap_or_default())?;
         {
             use std::io::{Seek, Write};
             let header_bytes = data_header(
@@ -234,12 +312,12 @@ impl Writer {
         if fs::metadata(&ring_path).map(|metadata| metadata.len() != wanted_size).unwrap_or(true) {
             // a new file of the new size renamed over the old one: maps of the old keep their own
             let new_ring_path = directory.join("channels.new");
-            let new_ring_file = OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&new_ring_path)?;
+            let new_ring_file = open_options().read(true).write(true).create(true).truncate(true).open(&new_ring_path)?;
             new_ring_file.set_len(wanted_size)?;
             drop(new_ring_file);
             fs::rename(&new_ring_path, &ring_path)?;
         }
-        let ring_file = OpenOptions::new().read(true).write(true).open(&ring_path)?;
+        let ring_file = open_options().read(true).write(true).open(&ring_path)?;
         let header = unsafe { MmapOptions::new().len(DATA_HEADER_LENGTH).map_mut(&lock)? };
         let ring = unsafe { MmapOptions::new().len(ring_size).map_mut(&ring_file)? };
         let rate = specification.rate.max(1);
@@ -412,7 +490,7 @@ pub fn relabel(directory: &Path, label: &str, description: &str, track: Option<&
     }
     definition_object.insert("tags".into(), Value::Object(tags));
     let new_path = directory.join("flow_def.json.new");
-    fs::write(&new_path, serde_json::to_vec_pretty(&flow_definition).unwrap_or_default())?;
+    write_file(&new_path, &serde_json::to_vec_pretty(&flow_definition).unwrap_or_default())?;
     fs::rename(&new_path, &path)
 }
 
@@ -514,6 +592,10 @@ pub fn flow_at(directory: &Path, domain: &str) -> Option<FlowInfo> {
 /// several domains (the Tap cross-publishes its Test Signals) is listed once, from the least nested domain.
 pub fn list_flows(base: &Path) -> Vec<FlowInfo> {
     let mut out: Vec<FlowInfo> = Vec::new();
+    // Another user's folder could offer anything, and links to anywhere: nothing in it is listed.
+    if !is_private_folder(base) {
+        return out;
+    }
     let mut seen = std::collections::HashSet::new();
     let mut queue: Vec<(PathBuf, usize)> = vec![(base.to_path_buf(), 0)];
     while !queue.is_empty() {
@@ -894,6 +976,48 @@ mod tests {
         }
         assert_eq!(reader.state(), ReadState::Waiting);
         assert!(out.iter().all(|sample| *sample == 0.0));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_others_could_fill_is_not_used() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let root = scratch("private");
+        let elsewhere = root.join("elsewhere");
+        fs::create_dir_all(&elsewhere).unwrap();
+
+        // a symbolic link where the shared folder should be: this user takes its own folder beside it
+        let shared = root.join("mxl");
+        symlink(&elsewhere, &shared).unwrap();
+        let own = private_base(&shared);
+        assert_eq!(own, root.join(format!("mxl-{}", unsafe { libc::geteuid() })));
+        assert!(Writer::create(&shared, &test_flow(&new_uuid(), 1, 100)).is_err());
+        assert!(list_flows(&shared).is_empty());
+        assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0, "nothing was written through the link");
+
+        // this user's own folder that others may write is closed to them
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(is_private_folder(&own));
+        assert_eq!(fs::metadata(&own).unwrap().permissions().mode() & 0o777, 0o755);
+
+        // links in the place of the domain, a flow or a flow's file are refused
+        let victim = root.join("victim");
+        let kept = vec![7u8; 400]; // the size of the test flow's ring, so it would be opened as it is
+        fs::write(&victim, &kept).unwrap();
+        let domain = own.join(PLUGINS_DOMAIN);
+        symlink(&elsewhere, &domain).unwrap();
+        assert!(Writer::create(&own, &test_flow(&new_uuid(), 1, 100)).is_err());
+        fs::remove_file(&domain).unwrap();
+        let id = new_uuid();
+        let flow_folder = domain.join(format!("{id}.mxl-flow"));
+        fs::create_dir_all(&flow_folder).unwrap();
+        for name in ["data", "flow_def.json", "channels"] {
+            symlink(&victim, flow_folder.join(name)).unwrap();
+            assert!(Writer::create(&own, &test_flow(&id, 1, 100)).is_err(), "{name}");
+            fs::remove_file(flow_folder.join(name)).unwrap();
+        }
+        assert_eq!(fs::read(&victim).unwrap(), kept);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
