@@ -27,6 +27,7 @@ pub fn face(id: &str) -> &'static str {
         "M467E" => include_str!("../faces/M467E.json"),
         "M466R" => include_str!("../faces/M466R.json"),
         "M406L" => include_str!("../faces/M406L.json"),
+        "M466X" => include_str!("../faces/M466X.json"),
         _ => panic!("no face for {id}"),
     }
 }

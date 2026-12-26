@@ -1,6 +1,6 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 # The newer Ward-Beck modules as VST3 / CLAP plugins, one bundle (user, 2026-12-14: "all the new compressor and
-# filters as well"): M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L. Each runs the same
+# filters as well"): M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L, M466X. Each runs the same
 # DSP as the XTM's racks and the Audio Tap (wbs-inserts) and shows the XTM's face (faces/<ID>.json).
 #   cargo xtask bundle wbs-modules --release
 [package]
@@ -8,7 +8,7 @@ name = "wbs-modules"
 version = "26.12.22"
 edition = "2021"
 license = "Apache-2.0"
-description = "Ward-Beck modules M466C M466L M466D M466S M464V M462P M402G M404F M467E M466R M406L as VST3 / CLAP plugins"
+description = "Ward-Beck modules M466C M466L M466D M466S M464V M462P M402G M404F M467E M466R M406L M466X as VST3 / CLAP plugins"
 publish = false
 
 [lib]

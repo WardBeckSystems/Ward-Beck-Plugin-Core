@@ -224,6 +224,18 @@ impl TruePeakLimiter {
         self.need = vec![1.0; groups];
     }
 
+    /// Sets the ceiling, LOOK-AHEAD and RELEASE with no range check. Why: the M466X Multiband Limiter runs one of these
+    /// per band, whose threshold goes lower than the M466L's CEILING, and far above full scale when the band is bypassed
+    /// (the delay stays, the gain stays at unity). Its own `set` checks its ranges.
+    pub(crate) fn configure(&mut self, ceiling_decibels: f32, lookahead_milliseconds: f32, release_milliseconds: f32) {
+        (self.ceiling_decibels_true_peak, self.lookahead_milliseconds, self.release_milliseconds) = (ceiling_decibels, lookahead_milliseconds, release_milliseconds);
+    }
+
+    /// The gain reduction as the meter holds it, decibels (0 or more).
+    pub(crate) fn gain_reduction_decibels(&self) -> f32 {
+        self.gain_reduction_decibels
+    }
+
     /// Limits `chans` in place (planar). No allocation in the steady state.
     ///
     /// Why the gain is low enough: a peak found at sample k needs gain g on the samples k − 11 … k. The sample m leaves

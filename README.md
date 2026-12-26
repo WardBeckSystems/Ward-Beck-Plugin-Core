@@ -10,6 +10,7 @@ activation, nothing locked ([LICENSE-PLUGINS.txt](LICENSE-PLUGINS.txt)). Each pl
 
 | Date | Feature |
 |---|---|
+| 2026-12-25 | M466X Multiband Limiter in `wbs-modules`: 3, 4 or 5 bands, a true-peak ceiling after the sum, stereo and 5.1 linking (XTM.WBSps.ca#265). |
 | 2026-12-23 | McCurdy EQ150 insert (M462S) agrees with its data sheet: the MLF band reads at 100 Hz; the HF and LF slopes are 6 dB each octave. |
 | 2026-12-20 | New inserts: M406K McCURDY COMPRESSOR, and the McCurdy filters M462N, M462D, M462S and M462T. |
 | 2026-12-19 | Each plugin in this repository checks in with the local Audio Tap ([docs/HTTP-API.md](docs/HTTP-API.md)). |
@@ -41,7 +42,7 @@ the module's face as the XTM draws it. Every panel carries the WBS logo bottom r
 
 | Bundle | Plugins | Source |
 |---|---|---|
-| `wbs-modules` | WBS M466C Compressor, M466L Limiter, M466D De-esser, M466S Noise Reduction, M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR Filter, M467E Expander, M466R RMS Limiter, M406L Leveler: the XTM racks' DSP (`inserts/`) behind each module's XTM face (`modules/faces/`, from the XTM's `tools/plugin-faces.mjs --core`) | [modules/](modules) |
+| `wbs-modules` | WBS M466C Compressor, M466L Limiter, M466D De-esser, M466S Noise Reduction, M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR Filter, M467E Expander, M466R RMS Limiter, M406L Leveler, M466X Multiband Limiter: the XTM racks' DSP (`inserts/`) behind each module's XTM face (`modules/faces/`, from the XTM's `tools/plugin-faces.mjs --core`) | [modules/](modules) |
 | `wbs-ltc-gen` | WBS LTC Generator: every LTC generator of the Audio Tap's LTC rack (TC24 … TC100; UTC, COMPUTER, OFFSET, TAI, or the DAW's TRANSPORT; ST 309 date) | [ltc/](ltc) |
 | `wbs-mxl-bridge` | WBS MXL Bridge: SEND / RETURN through MXL | [bridge/](bridge), [docs/MXL-BRIDGE.md](docs/MXL-BRIDGE.md) |
 

@@ -68,6 +68,7 @@ fn worked(id: &str) -> Value {
         "M404F" => json!({"type": "hp", "hz": 120.0, "taps": 1023}),
         "M418" => json!({"ways": 3, "f1": 300.0, "f2": 3000.0, "g2": -3.0, "d3": 1.0}),
         "M426" => json!({"semitones": 12.0, "formant": true, "mix": 50.0}),
+        "M466X" => json!({"bands": 5, "threshold_1_db": -24.0, "threshold_3_db": -30.0, "makeup_3_db": 6.0, "bypass_5": true, "ceiling_dbtp": -3.0}),
         "M467E" => json!({"thld_db": -30.0, "ratio": 2.0, "range_db": 40.0}),
         "M466R" => json!({"thld_db": -20.0, "window_s": 0.1, "release_s": 0.5}),
         "M465E" => json!({"tap1_ms": 5.0, "tap2_ms": 11.0, "tap2_db": -6.0, "tap3_ms": 17.0, "tap4_ms": 23.0, "feedback_pct": 50.0, "mix_pct": 50.0}),

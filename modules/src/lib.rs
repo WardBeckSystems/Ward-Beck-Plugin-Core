@@ -7,6 +7,7 @@
 //! | WBS (Ward-Beck Systems) M466C Compressor, M466L Limiter, M466D De-esser | the M466's circuits alone | wbs-inserts m466parts.rs |
 //! | WBS M466S Noise Reduction | spectral NR | wbs-inserts m466s.rs |
 //! | WBS M464V Variable Filter, M462P Parametric Equalizer, M402G Graphic Equalizer, M404F FIR (Finite Impulse Response) Filter | filters | their repositories (`<Function>.WBSps.ca/rust`) |
+//! | WBS M466X Multiband Limiter | 3 to 5 bands, one link group per pair or surround set | wbs-inserts multiband.rs |
 //! | WBS M467E Expander, M466R RMS (Root Mean Square) Limiter, M406L Leveler | dynamics | their repositories |
 //!
 //! Each plugin is the insert the racks of the XTM (Ward-Beck XTM console) and the Audio Tap run (`wbs_inserts::Insert::new(id)`), so a plugin
@@ -16,7 +17,8 @@
 //!
 //! - The M466C and M466L take a KEY (a sidechain input): with KEY on, their detector hears it.
 //! - The M462P's 32 bands are each five parameters; the face turns the band picked with BAND (◀ ▶ above it).
-//! - The M404F reports its latency (its FIR's) to the host.
+//! - The M404F reports its latency (its FIR's) to the host, the M466X its two look-aheads.
+//! - The M466X also takes a 5.1 track (L R C LFE Ls Rs: LINK `surround` keeps the LFE (Low Frequency Effects) apart).
 
 mod editor;
 pub mod specifications;
@@ -29,7 +31,7 @@ use wbs_inserts::Insert;
 use wbs_panel::nih_plug_egui::EguiState;
 
 /// The modules of the bundle.
-pub const IDS: [&str; 11] = ["M466C", "M466L", "M466D", "M466S", "M464V", "M462P", "M402G", "M404F", "M467E", "M466R", "M406L"];
+pub const IDS: [&str; 12] = ["M466C", "M466L", "M466D", "M466S", "M464V", "M462P", "M402G", "M404F", "M467E", "M466R", "M406L", "M466X"];
 
 /// One parameter of a module.
 pub enum Parameter {
@@ -85,7 +87,7 @@ fn make(specification: &Specification) -> Parameter {
     }
 }
 
-/// A module's parameters, made at run time from its specifications. Why: eleven modules, one wrapper; nih-plug's derive needs
+/// A module's parameters, made at run time from its specifications. Why: twelve modules, one wrapper; nih-plug's derive needs
 /// fixed fields.
 pub struct ModuleParameters {
     pub id: &'static str,
@@ -278,9 +280,16 @@ const KEYED_LAYOUTS: &[AudioIOLayout] = &[
     },
 ];
 
+/// The M466X: stereo, mono and 5.1.
+const SURROUND_LAYOUTS: &[AudioIOLayout] = &[
+    AudioIOLayout { main_input_channels: NonZeroU32::new(2), main_output_channels: NonZeroU32::new(2), ..AudioIOLayout::const_default() },
+    AudioIOLayout { main_input_channels: NonZeroU32::new(1), main_output_channels: NonZeroU32::new(1), ..AudioIOLayout::const_default() },
+    AudioIOLayout { main_input_channels: NonZeroU32::new(6), main_output_channels: NonZeroU32::new(6), ..AudioIOLayout::const_default() },
+];
+
 /// Makes plugin `$ty` of module `$id`. Why: each module is its own plugin (its name, ids and layouts are constants).
 macro_rules! module_plugin {
-    ($plugin_type:ident, $id:literal, $clap:literal, $name:literal, $keyed:expr, $what:literal, [$($clap_feature:expr),*], [$($vst3_category:expr),*]) => {
+    ($plugin_type:ident, $id:literal, $clap:literal, $name:literal, $keyed:expr, $layouts:expr, $what:literal, [$($clap_feature:expr),*], [$($vst3_category:expr),*]) => {
         /// The module's processing core and its check-in with the Audio Tap (None until the host first activates it).
         pub struct $plugin_type(Core, Option<wbs_panel::CheckIn>);
         impl Default for $plugin_type {
@@ -294,7 +303,7 @@ macro_rules! module_plugin {
             const URL: &'static str = "https://ward-beck.ca";
             const EMAIL: &'static str = "info@ward-beck.ca";
             const VERSION: &'static str = env!("CARGO_PKG_VERSION");
-            const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = if $keyed { KEYED_LAYOUTS } else { LAYOUTS };
+            const AUDIO_IO_LAYOUTS: &'static [AudioIOLayout] = $layouts;
             const SAMPLE_ACCURATE_AUTOMATION: bool = false;
             type SysExMessage = ();
             type BackgroundTask = ();
@@ -332,20 +341,22 @@ macro_rules! module_plugin {
 
 use ClapFeature as C;
 use Vst3SubCategory as V;
-module_plugin!(M466C, "M466C", "m466c", "Compressor", true, "Ward-Beck M466C: the M466's compression circuit alone", [C::Compressor], [V::Dynamics]);
-module_plugin!(M466L, "M466L", "m466l", "Limiter", true, "Ward-Beck M466L: the M466's limiter alone, with TRUE PEAK", [C::Limiter], [V::Dynamics]);
-module_plugin!(M466D, "M466D", "m466d", "De-esser", false, "Ward-Beck M466D: the M466's de-esser alone", [C::Deesser], [V::Dynamics]);
-module_plugin!(M466S, "M466S", "m466s", "Noise Reduction", false, "Ward-Beck M466S: spectral noise reduction", [C::Restoration], [V::Restoration]);
-module_plugin!(M464V, "M464V", "m464v", "Variable Filter", false, "Ward-Beck M464V: any corner, any slope, five responses", [C::Filter], [V::Filter]);
-module_plugin!(M462P, "M462P", "m462p", "Parametric Equalizer", false, "Ward-Beck M462P: 32-band parametric equalizer", [C::Equalizer], [V::Eq]);
-module_plugin!(M402G, "M402G", "m402g", "Graphic Equalizer", false, "Ward-Beck M402G: 31-band graphic equalizer", [C::Equalizer], [V::Eq]);
-module_plugin!(M404F, "M404F", "m404f", "FIR Filter", false, "Ward-Beck M404F: linear-phase FIR filter", [C::Filter], [V::Filter]);
-module_plugin!(M467E, "M467E", "m467e", "Expander", false, "Ward-Beck M467E: downward expander", [C::Expander], [V::Dynamics]);
-module_plugin!(M466R, "M466R", "m466r", "RMS Limiter", false, "Ward-Beck M466R: slow RMS limiter for loudspeakers", [C::Limiter], [V::Dynamics]);
-module_plugin!(M406L, "M406L", "m406l", "Leveler", false, "Ward-Beck M406L: slow leveler to a loudness target", [C::Utility], [V::Dynamics]);
+module_plugin!(M466C, "M466C", "m466c", "Compressor", true, KEYED_LAYOUTS, "Ward-Beck M466C: the M466's compression circuit alone", [C::Compressor], [V::Dynamics]);
+module_plugin!(M466L, "M466L", "m466l", "Limiter", true, KEYED_LAYOUTS, "Ward-Beck M466L: the M466's limiter alone, with TRUE PEAK", [C::Limiter], [V::Dynamics]);
+module_plugin!(M466D, "M466D", "m466d", "De-esser", false, LAYOUTS, "Ward-Beck M466D: the M466's de-esser alone", [C::Deesser], [V::Dynamics]);
+module_plugin!(M466S, "M466S", "m466s", "Noise Reduction", false, LAYOUTS, "Ward-Beck M466S: spectral noise reduction", [C::Restoration], [V::Restoration]);
+module_plugin!(M464V, "M464V", "m464v", "Variable Filter", false, LAYOUTS, "Ward-Beck M464V: any corner, any slope, five responses", [C::Filter], [V::Filter]);
+module_plugin!(M462P, "M462P", "m462p", "Parametric Equalizer", false, LAYOUTS, "Ward-Beck M462P: 32-band parametric equalizer", [C::Equalizer], [V::Eq]);
+module_plugin!(M402G, "M402G", "m402g", "Graphic Equalizer", false, LAYOUTS, "Ward-Beck M402G: 31-band graphic equalizer", [C::Equalizer], [V::Eq]);
+module_plugin!(M404F, "M404F", "m404f", "FIR Filter", false, LAYOUTS, "Ward-Beck M404F: linear-phase FIR filter", [C::Filter], [V::Filter]);
+module_plugin!(M467E, "M467E", "m467e", "Expander", false, LAYOUTS, "Ward-Beck M467E: downward expander", [C::Expander], [V::Dynamics]);
+module_plugin!(M466R, "M466R", "m466r", "RMS Limiter", false, LAYOUTS, "Ward-Beck M466R: slow RMS limiter for loudspeakers", [C::Limiter], [V::Dynamics]);
+module_plugin!(M406L, "M406L", "m406l", "Leveler", false, LAYOUTS, "Ward-Beck M406L: slow leveler to a loudness target", [C::Utility], [V::Dynamics]);
 
-nih_export_clap!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L);
-nih_export_vst3!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L);
+module_plugin!(M466X, "M466X", "m466x", "Multiband Limiter", false, SURROUND_LAYOUTS, "Ward-Beck M466X: 3 to 5 band limiter with a true-peak ceiling", [C::Limiter, C::Surround], [V::Dynamics, V::Surround]);
+
+nih_export_clap!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L, M466X);
+nih_export_vst3!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L, M466X);
 
 #[cfg(test)]
 mod tests {

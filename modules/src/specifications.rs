@@ -118,6 +118,42 @@ const M406L: &[(&str, Kind)] = &[
     ("fall_s", float(1.0, 30.0, 3.0)),
 ];
 
+const M466X: &[(&str, Kind)] = &[
+    ("bands", Kind::Int { minimum: 3, maximum: 5, default: 3 }),
+    ("link", Kind::Choice(&["mono", "stereo", "surround"], 1)),
+    ("ceiling_dbtp", float(-12.0, 0.0, -1.0)),
+    ("lookahead_ms", float(0.5, 5.0, 1.5)),
+    ("corner_1_hz", logarithmic(20.0, 20000.0, 120.0)),
+    ("corner_2_hz", logarithmic(20.0, 20000.0, 800.0)),
+    ("corner_3_hz", logarithmic(20.0, 20000.0, 3000.0)),
+    ("corner_4_hz", logarithmic(20.0, 20000.0, 8000.0)),
+    ("threshold_1_db", float(-30.0, 0.0, -12.0)),
+    ("release_1_ms", logarithmic(10.0, 1000.0, 100.0)),
+    ("makeup_1_db", float(0.0, 20.0, 0.0)),
+    ("solo_1", Kind::Bool(false)),
+    ("bypass_1", Kind::Bool(false)),
+    ("threshold_2_db", float(-30.0, 0.0, -12.0)),
+    ("release_2_ms", logarithmic(10.0, 1000.0, 100.0)),
+    ("makeup_2_db", float(0.0, 20.0, 0.0)),
+    ("solo_2", Kind::Bool(false)),
+    ("bypass_2", Kind::Bool(false)),
+    ("threshold_3_db", float(-30.0, 0.0, -12.0)),
+    ("release_3_ms", logarithmic(10.0, 1000.0, 100.0)),
+    ("makeup_3_db", float(0.0, 20.0, 0.0)),
+    ("solo_3", Kind::Bool(false)),
+    ("bypass_3", Kind::Bool(false)),
+    ("threshold_4_db", float(-30.0, 0.0, -12.0)),
+    ("release_4_ms", logarithmic(10.0, 1000.0, 100.0)),
+    ("makeup_4_db", float(0.0, 20.0, 0.0)),
+    ("solo_4", Kind::Bool(false)),
+    ("bypass_4", Kind::Bool(false)),
+    ("threshold_5_db", float(-30.0, 0.0, -12.0)),
+    ("release_5_ms", logarithmic(10.0, 1000.0, 100.0)),
+    ("makeup_5_db", float(0.0, 20.0, 0.0)),
+    ("solo_5", Kind::Bool(false)),
+    ("bypass_5", Kind::Bool(false)),
+];
+
 /// The M462P's bands and the M402G's.
 pub const PARAMETRIC_BANDS: u8 = 32;
 pub const GRAPHIC_BANDS: u8 = 31;
@@ -140,6 +176,7 @@ pub fn for_module(id: &str) -> Vec<Specification> {
         "M467E" => M467E,
         "M466R" => M466R,
         "M406L" => M406L,
+        "M466X" => M466X,
         _ => &[],
     };
     let plain = |(key_text, kind): &(&str, Kind)| Specification { key: (*key_text).to_string(), kind: *kind, band: None };

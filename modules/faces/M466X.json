@@ -1,0 +1,1296 @@
+{
+ "id": "M466X",
+ "model": "M466X",
+ "brand": "WBS",
+ "label": "MULTIBAND LIMITER",
+ "units": 3,
+ "source": "written by hand: no XTM face yet (XTM.WBSps.ca#265)",
+ "panel": {
+  "w": 180,
+  "top": 196,
+  "bottom": 20,
+  "items": [
+   {
+    "kind": "text",
+    "at": [
+     18,
+     192
+    ],
+    "s": "BAND 1",
+    "size": 2.8
+   },
+   {
+    "kind": "vu",
+    "at": [
+     18,
+     178
+    ],
+    "w": 28,
+    "h": 20,
+    "meter": "needle_1",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "BAND 1 LIMIT (1 dB or more)",
+    "at": [
+     18,
+     163
+    ],
+    "colour": "red",
+    "meter": "lim_1"
+   },
+   {
+    "kind": "knob",
+    "key": "threshold_1_db",
+    "label": "THRESHOLD 1",
+    "at": [
+     18,
+     147
+    ],
+    "d": 14,
+    "min": -30,
+    "max": 0,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -15,
+      "-15"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     18,
+     135
+    ],
+    "s": "THRESHOLD dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_1_ms",
+    "label": "RELEASE 1",
+    "at": [
+     18,
+     120
+    ],
+    "d": 11,
+    "min": 10,
+    "max": 1000,
+    "cap": "black",
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     18,
+     109
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_1_db",
+    "label": "MAKEUP 1",
+    "at": [
+     18,
+     94
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     18,
+     83
+    ],
+    "s": "MAKEUP dB",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "solo_1",
+    "label": "SOLO 1",
+    "at": [
+     10,
+     72
+    ],
+    "d": 8,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     10,
+     65
+    ],
+    "s": "SOLO",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "bypass_1",
+    "label": "BYPASS 1",
+    "at": [
+     26,
+     72
+    ],
+    "d": 8,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     26,
+     65
+    ],
+    "s": "BYPASS",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     54,
+     192
+    ],
+    "s": "BAND 2",
+    "size": 2.8
+   },
+   {
+    "kind": "vu",
+    "at": [
+     54,
+     178
+    ],
+    "w": 28,
+    "h": 20,
+    "meter": "needle_2",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "BAND 2 LIMIT (1 dB or more)",
+    "at": [
+     54,
+     163
+    ],
+    "colour": "red",
+    "meter": "lim_2"
+   },
+   {
+    "kind": "knob",
+    "key": "threshold_2_db",
+    "label": "THRESHOLD 2",
+    "at": [
+     54,
+     147
+    ],
+    "d": 14,
+    "min": -30,
+    "max": 0,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -15,
+      "-15"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     54,
+     135
+    ],
+    "s": "THRESHOLD dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_2_ms",
+    "label": "RELEASE 2",
+    "at": [
+     54,
+     120
+    ],
+    "d": 11,
+    "min": 10,
+    "max": 1000,
+    "cap": "black",
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     54,
+     109
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_2_db",
+    "label": "MAKEUP 2",
+    "at": [
+     54,
+     94
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     54,
+     83
+    ],
+    "s": "MAKEUP dB",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "solo_2",
+    "label": "SOLO 2",
+    "at": [
+     46,
+     72
+    ],
+    "d": 8,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     46,
+     65
+    ],
+    "s": "SOLO",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "bypass_2",
+    "label": "BYPASS 2",
+    "at": [
+     62,
+     72
+    ],
+    "d": 8,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     62,
+     65
+    ],
+    "s": "BYPASS",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     90,
+     192
+    ],
+    "s": "BAND 3",
+    "size": 2.8
+   },
+   {
+    "kind": "vu",
+    "at": [
+     90,
+     178
+    ],
+    "w": 28,
+    "h": 20,
+    "meter": "needle_3",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "BAND 3 LIMIT (1 dB or more)",
+    "at": [
+     90,
+     163
+    ],
+    "colour": "red",
+    "meter": "lim_3"
+   },
+   {
+    "kind": "knob",
+    "key": "threshold_3_db",
+    "label": "THRESHOLD 3",
+    "at": [
+     90,
+     147
+    ],
+    "d": 14,
+    "min": -30,
+    "max": 0,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -15,
+      "-15"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     90,
+     135
+    ],
+    "s": "THRESHOLD dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_3_ms",
+    "label": "RELEASE 3",
+    "at": [
+     90,
+     120
+    ],
+    "d": 11,
+    "min": 10,
+    "max": 1000,
+    "cap": "black",
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     90,
+     109
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_3_db",
+    "label": "MAKEUP 3",
+    "at": [
+     90,
+     94
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     90,
+     83
+    ],
+    "s": "MAKEUP dB",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "solo_3",
+    "label": "SOLO 3",
+    "at": [
+     82,
+     72
+    ],
+    "d": 8,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     82,
+     65
+    ],
+    "s": "SOLO",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "bypass_3",
+    "label": "BYPASS 3",
+    "at": [
+     98,
+     72
+    ],
+    "d": 8,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     98,
+     65
+    ],
+    "s": "BYPASS",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     126,
+     192
+    ],
+    "s": "BAND 4",
+    "size": 2.8
+   },
+   {
+    "kind": "vu",
+    "at": [
+     126,
+     178
+    ],
+    "w": 28,
+    "h": 20,
+    "meter": "needle_4",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "BAND 4 LIMIT (1 dB or more)",
+    "at": [
+     126,
+     163
+    ],
+    "colour": "red",
+    "meter": "lim_4"
+   },
+   {
+    "kind": "knob",
+    "key": "threshold_4_db",
+    "label": "THRESHOLD 4",
+    "at": [
+     126,
+     147
+    ],
+    "d": 14,
+    "min": -30,
+    "max": 0,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -15,
+      "-15"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     126,
+     135
+    ],
+    "s": "THRESHOLD dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_4_ms",
+    "label": "RELEASE 4",
+    "at": [
+     126,
+     120
+    ],
+    "d": 11,
+    "min": 10,
+    "max": 1000,
+    "cap": "black",
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     126,
+     109
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_4_db",
+    "label": "MAKEUP 4",
+    "at": [
+     126,
+     94
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     126,
+     83
+    ],
+    "s": "MAKEUP dB",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "solo_4",
+    "label": "SOLO 4",
+    "at": [
+     118,
+     72
+    ],
+    "d": 8,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     118,
+     65
+    ],
+    "s": "SOLO",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "bypass_4",
+    "label": "BYPASS 4",
+    "at": [
+     134,
+     72
+    ],
+    "d": 8,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     134,
+     65
+    ],
+    "s": "BYPASS",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     162,
+     192
+    ],
+    "s": "BAND 5",
+    "size": 2.8
+   },
+   {
+    "kind": "vu",
+    "at": [
+     162,
+     178
+    ],
+    "w": 28,
+    "h": 20,
+    "meter": "needle_5",
+    "square": true
+   },
+   {
+    "kind": "led",
+    "label": "BAND 5 LIMIT (1 dB or more)",
+    "at": [
+     162,
+     163
+    ],
+    "colour": "red",
+    "meter": "lim_5"
+   },
+   {
+    "kind": "knob",
+    "key": "threshold_5_db",
+    "label": "THRESHOLD 5",
+    "at": [
+     162,
+     147
+    ],
+    "d": 14,
+    "min": -30,
+    "max": 0,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      -30,
+      "-30"
+     ],
+     [
+      -15,
+      "-15"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     162,
+     135
+    ],
+    "s": "THRESHOLD dB",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "release_5_ms",
+    "label": "RELEASE 5",
+    "at": [
+     162,
+     120
+    ],
+    "d": 11,
+    "min": 10,
+    "max": 1000,
+    "cap": "black",
+    "log": true,
+    "step": 1,
+    "unit": "ms",
+    "scale": [
+     [
+      10,
+      "10"
+     ],
+     [
+      100,
+      "100"
+     ],
+     [
+      1000,
+      "1k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     162,
+     109
+    ],
+    "s": "RLS ms",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "makeup_5_db",
+    "label": "MAKEUP 5",
+    "at": [
+     162,
+     94
+    ],
+    "d": 11,
+    "min": 0,
+    "max": 20,
+    "cap": "black",
+    "step": 0.5,
+    "unit": "dB",
+    "scale": [
+     [
+      0,
+      "0"
+     ],
+     [
+      10,
+      "10"
+     ],
+     [
+      20,
+      "+20"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     162,
+     83
+    ],
+    "s": "MAKEUP dB",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "solo_5",
+    "label": "SOLO 5",
+    "at": [
+     154,
+     72
+    ],
+    "d": 8,
+    "colour": "white"
+   },
+   {
+    "kind": "text",
+    "at": [
+     154,
+     65
+    ],
+    "s": "SOLO",
+    "size": 2
+   },
+   {
+    "kind": "push",
+    "key": "bypass_5",
+    "label": "BYPASS 5",
+    "at": [
+     170,
+     72
+    ],
+    "d": 8,
+    "colour": "black"
+   },
+   {
+    "kind": "text",
+    "at": [
+     170,
+     65
+    ],
+    "s": "BYPASS",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "corner_1_hz",
+    "label": "CORNER 1",
+    "at": [
+     36,
+     52
+    ],
+    "d": 11,
+    "min": 20,
+    "max": 20000,
+    "cap": "yellow",
+    "log": true,
+    "step": 1,
+    "unit": "Hz",
+    "scale": [
+     [
+      20,
+      "20"
+     ],
+     [
+      632,
+      "630"
+     ],
+     [
+      20000,
+      "20k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     36,
+     41
+    ],
+    "s": "F1 Hz",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "corner_2_hz",
+    "label": "CORNER 2",
+    "at": [
+     72,
+     52
+    ],
+    "d": 11,
+    "min": 20,
+    "max": 20000,
+    "cap": "yellow",
+    "log": true,
+    "step": 1,
+    "unit": "Hz",
+    "scale": [
+     [
+      20,
+      "20"
+     ],
+     [
+      632,
+      "630"
+     ],
+     [
+      20000,
+      "20k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     72,
+     41
+    ],
+    "s": "F2 Hz",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "corner_3_hz",
+    "label": "CORNER 3",
+    "at": [
+     108,
+     52
+    ],
+    "d": 11,
+    "min": 20,
+    "max": 20000,
+    "cap": "yellow",
+    "log": true,
+    "step": 1,
+    "unit": "Hz",
+    "scale": [
+     [
+      20,
+      "20"
+     ],
+     [
+      632,
+      "630"
+     ],
+     [
+      20000,
+      "20k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     108,
+     41
+    ],
+    "s": "F3 Hz",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "corner_4_hz",
+    "label": "CORNER 4",
+    "at": [
+     144,
+     52
+    ],
+    "d": 11,
+    "min": 20,
+    "max": 20000,
+    "cap": "yellow",
+    "log": true,
+    "step": 1,
+    "unit": "Hz",
+    "scale": [
+     [
+      20,
+      "20"
+     ],
+     [
+      632,
+      "630"
+     ],
+     [
+      20000,
+      "20k"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     144,
+     41
+    ],
+    "s": "F4 Hz",
+    "size": 2
+   },
+   {
+    "kind": "knob",
+    "key": "bands",
+    "label": "BANDS",
+    "at": [
+     18,
+     32
+    ],
+    "d": 10,
+    "min": 3,
+    "max": 5,
+    "cap": "white",
+    "step": 1,
+    "scale": [
+     [
+      3,
+      "3"
+     ],
+     [
+      4,
+      "4"
+     ],
+     [
+      5,
+      "5"
+     ]
+    ]
+   },
+   {
+    "kind": "knob",
+    "key": "link",
+    "label": "LINK",
+    "at": [
+     54,
+     32
+    ],
+    "d": 10,
+    "min": 0,
+    "max": 2,
+    "cap": "white",
+    "step": 1,
+    "values": [
+     "mono",
+     "stereo",
+     "surround"
+    ],
+    "scale": [
+     [
+      0,
+      "M"
+     ],
+     [
+      1,
+      "ST"
+     ],
+     [
+      2,
+      "5.1"
+     ]
+    ]
+   },
+   {
+    "kind": "knob",
+    "key": "ceiling_dbtp",
+    "label": "CEILING",
+    "at": [
+     90,
+     32
+    ],
+    "d": 10,
+    "min": -12,
+    "max": 0,
+    "cap": "red",
+    "step": 0.1,
+    "unit": "dBTP",
+    "scale": [
+     [
+      -12,
+      "-12"
+     ],
+     [
+      -6,
+      "-6"
+     ],
+     [
+      0,
+      "0"
+     ]
+    ]
+   },
+   {
+    "kind": "knob",
+    "key": "lookahead_ms",
+    "label": "LOOK-AHEAD",
+    "at": [
+     126,
+     32
+    ],
+    "d": 10,
+    "min": 0.5,
+    "max": 5,
+    "cap": "white",
+    "step": 0.1,
+    "unit": "ms",
+    "scale": [
+     [
+      0.5,
+      "0.5"
+     ],
+     [
+      5,
+      "5"
+     ]
+    ]
+   },
+   {
+    "kind": "text",
+    "at": [
+     18,
+     20.5
+    ],
+    "s": "BANDS",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     54,
+     20.5
+    ],
+    "s": "LINK",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     90,
+     20.5
+    ],
+    "s": "CEILING",
+    "size": 2
+   },
+   {
+    "kind": "text",
+    "at": [
+     126,
+     20.5
+    ],
+    "s": "AHEAD ms",
+    "size": 2
+   },
+   {
+    "kind": "led",
+    "label": "CEILING LIMIT (1 dB or more)",
+    "at": [
+     150,
+     32
+    ],
+    "colour": "red",
+    "meter": "lim"
+   },
+   {
+    "kind": "text",
+    "at": [
+     150,
+     20.5
+    ],
+    "s": "CEIL",
+    "size": 2
+   },
+   {
+    "kind": "led",
+    "label": "IN",
+    "at": [
+     167,
+     38
+    ],
+    "colour": "red",
+    "meter": "lamp"
+   },
+   {
+    "kind": "push",
+    "key": "insert",
+    "label": "IN (lit: limiting)",
+    "at": [
+     167,
+     28
+    ],
+    "d": 9,
+    "colour": "red"
+   },
+   {
+    "kind": "text",
+    "at": [
+     167,
+     20.5
+    ],
+    "s": "IN",
+    "size": 2
+   }
+  ]
+ }
+}

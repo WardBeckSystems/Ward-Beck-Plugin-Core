@@ -110,6 +110,7 @@ pub const MODULES: &[ModuleDefinition] = &[
     ModuleDefinition { id: "SONIC", name: "Sonic Distortion", year: 2026, category: "REVERB", make: || Box::new(sonic::Sonic::new()) },
     ModuleDefinition { id: "M467E", name: "Expander", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M467E(wbs_expander::M467E::new())) },
     ModuleDefinition { id: "M466R", name: "RMS Limiter", year: 2026, category: "LEVEL", make: || Box::new(repository_modules::M466R(wbs_rms_limiter::M466R::new())) },
+    ModuleDefinition { id: "M466X", name: "Multiband Limiter", year: 2026, category: "LEVEL", make: || Box::new(multiband::MultibandLimiter::new()) },
     ModuleDefinition { id: "M426", name: "Pitch Shifter", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M426(wbs_pitch_shifter::M426::new())) },
     ModuleDefinition { id: "M465E", name: "Multi-tap Echo", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M465E(wbs_multi_tap_echo::M465E::new())) },
     ModuleDefinition { id: "M427", name: "Flanger", year: 2026, category: "REVERB", make: || Box::new(repository_modules::M427(wbs_flanger::M427::new())) },
@@ -452,6 +453,8 @@ mod m466parts;
 pub mod mccurdy_compressor;
 /// The true peak and the look-ahead limiter on it: the M466L's TRUE PEAK (was the M466P, XTM.WBSps.ca#118).
 pub mod truepeak;
+/// The M466X Multiband Limiter: the M418's split, one M466L true-peak limiter per band, the sum and the linking.
+pub mod multiband;
 /// The McCurdy Radio filters: the EQ155 (faces EQ155A M462N, EQ155D M462D), the EQ150 (M462S) and the three-band filter (M462T).
 pub mod mccurdy;
 /// The modules whose DSP is in their own repository (M425 Trim.WBSps.ca …).
