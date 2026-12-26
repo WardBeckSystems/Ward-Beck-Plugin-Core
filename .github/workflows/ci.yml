@@ -1,5 +1,5 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-# CI: every test of the workspace (panel, mxl, bridge, inserts, web-dsp, xtask) on every push and pull request.
+# CI: every test of the workspace (panel, mxl, bridge, inserts, web-dsp, xtask) and the lints (cargo clippy) on every push and pull request.
 # plugin-release.yml builds and packages the plugins; this is the gate.
 name: CI
 on:
@@ -29,6 +29,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1; the toolchain is the input below
         with:
           toolchain: stable
+          components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Tests
         run: cargo test --workspace
+      - name: Lints   # the denied ones fail the run; warnings are listed only
+        run: cargo clippy --workspace --all-targets

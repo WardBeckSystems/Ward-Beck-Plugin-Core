@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn a_matched_low_pass_meets_its_prototype_at_the_three_points() {
-        let (pole_angle, quality) = (2.0 * PI * 15000.0 / 48000.0, 0.7071);
+        let (pole_angle, quality) = (2.0 * PI * 15000.0 / 48000.0, std::f64::consts::FRAC_1_SQRT_2);
         let squared_magnitude = |angle: f64| pole_angle.powi(4) / ((pole_angle * pole_angle - angle * angle).powi(2) + (angle * pole_angle / quality).powi(2));
         let section = second(pole_angle, quality, squared_magnitude, pole_angle).unwrap();
         for angle in [1e-4, pole_angle, PI] {
