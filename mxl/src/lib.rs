@@ -714,9 +714,11 @@ impl Reader {
         })
     }
 
-    /// Frames behind the writer (flow frames).
+    /// Frames behind the writer (flow frames): at least 64 and at most half the ring, which is less than 64 in a ring
+    /// of under 128 frames.
     pub fn set_latency(&mut self, frames: usize) {
-        self.latency = frames.clamp(64, self.info.ring_len / 2) as f64;
+        let most = self.info.ring_len / 2;
+        self.latency = frames.clamp(most.min(64), most) as f64;
         self.locked = false;
     }
 
@@ -1050,6 +1052,21 @@ mod tests {
         let refused = Writer::create(&base, &test_flow(&id, channel_count, 4));
         assert_eq!(refused.err().map(|error| error.kind()), Some(io::ErrorKind::InvalidInput));
         assert!(!base.join(PLUGINS_DOMAIN).exists(), "nothing is made for a refused writer");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_latency_on_a_very_short_ring_does_not_panic() {
+        let base = scratch("shortring");
+        fs::create_dir_all(&base).unwrap();
+        fs::write(base.join("ring.header"), [0u8; 64]).unwrap();
+        fs::write(base.join("ring.data"), [0u8; 400]).unwrap();
+        let flow = FlowInfo { id: "short".into(), label: "short".into(), domain: String::new(), dir: base.clone(), layout: Layout::TapRing, channels: 1, rate: 48000, ring_len: 100 };
+        let mut reader = Reader::open(&flow).unwrap();
+        reader.set_latency(1000);
+        assert_eq!(reader.latency(), 50);
+        reader.set_latency(1);
+        assert_eq!(reader.latency(), 50);
         let _ = fs::remove_dir_all(&base);
     }
 
