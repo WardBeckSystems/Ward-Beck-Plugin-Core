@@ -31,7 +31,7 @@ jobs:
           toolchain: stable
           components: clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Tests
-        run: cargo test --workspace
+      - name: Tests   # --locked: a Cargo.lock that no longer matches the manifests fails the run (Ward-Beck-Plugin-Core#3)
+        run: cargo test --workspace --locked
       - name: Lints   # the denied ones fail the run; warnings are listed only
         run: cargo clippy --workspace --all-targets
