@@ -55,9 +55,24 @@ pub trait Dsp: Send {
             output.clear();
             output.extend_from_slice(input_channel);
         }
-        let mut slices: Vec<&mut [f32]> = outputs[0].iter_mut().map(|channel| channel.as_mut_slice()).collect();
-        self.process(sample_rate, &mut slices);
+        let (mut slices, channel_count) = channel_slices(&mut outputs[0]);
+        self.process(sample_rate, &mut slices[..channel_count]);
     }
+}
+
+/// The most channels of one MXL (Media eXchange Layer) flow. Why: the room for channel slices on the stack.
+const MOST_CHANNELS: usize = 64;
+
+/// The channels of a planar block as slices on the stack, and how many are filled.
+///
+/// Why: `split` runs on the racks' audio threads on every block, which must not allocate (WBSps.ca-Site-building-tools#44).
+fn channel_slices(planar: &mut [Vec<f32>]) -> ([&mut [f32]; MOST_CHANNELS], usize) {
+    let channel_count = planar.len().min(MOST_CHANNELS);
+    let mut slices: [&mut [f32]; MOST_CHANNELS] = std::array::from_fn(|_| <&mut [f32]>::default());
+    for (slice, channel) in slices.iter_mut().zip(planar.iter_mut()) {
+        *slice = channel;
+    }
+    (slices, channel_count)
 }
 
 /// A module that can be inserted.
@@ -316,6 +331,8 @@ pub struct Preamp {
     drive: f32,
     output_drive: f32,
     output_decibels: f32,
+    /// `split`'s input after GAIN and DRIVE IN, kept from block to block.
+    split_input: Vec<Vec<f32>>,
 }
 
 const PREAMP_KEYS: [&str; 4] = ["pre_gain_db", "pre_drive", "out_drive", "out_db"];
@@ -334,7 +351,7 @@ fn soft_clip(channels: &mut [&mut [f32]], gain: f32, drive: f32) {
 
 impl Preamp {
     pub fn new(inner: Box<dyn Dsp>) -> Preamp {
-        Preamp { inner, gain_decibels: 0.0, drive: 0.0, output_drive: 0.0, output_decibels: 0.0 }
+        Preamp { inner, gain_decibels: 0.0, drive: 0.0, output_drive: 0.0, output_decibels: 0.0, split_input: Vec::new() }
     }
 
     fn front(&self, channels: &mut [&mut [f32]]) {
@@ -378,16 +395,31 @@ impl Dsp for Preamp {
     fn ways(&self) -> usize {
         self.inner.ways()
     }
-    /// The preamp on the input, the module's split, the output stage on each way.
+    /// The preamp on the input, the module's split, the output stage on each way. Allocates nothing once the buffers
+    /// have the block's size.
     fn split(&mut self, sample_rate: u32, input: &[&[f32]], outputs: &mut Vec<Vec<Vec<f32>>>) {
-        let mut preamp_output: Vec<Vec<f32>> = input.iter().map(|channel| channel.to_vec()).collect();
-        let mut slices: Vec<&mut [f32]> = preamp_output.iter_mut().map(|channel| channel.as_mut_slice()).collect();
-        self.front(&mut slices);
-        let inputs: Vec<&[f32]> = preamp_output.iter().map(|channel| channel.as_slice()).collect();
-        self.inner.split(sample_rate, &inputs, outputs);
+        if self.gain_decibels == 0.0 && self.drive == 0.0 {
+            // Nothing in front: the module reads the input itself.
+            self.inner.split(sample_rate, input, outputs);
+        } else {
+            let mut kept = std::mem::take(&mut self.split_input);
+            kept.resize_with(input.len(), Vec::new);
+            for (copy, channel) in kept.iter_mut().zip(input) {
+                copy.clear();
+                copy.extend_from_slice(channel);
+            }
+            let (mut slices, channel_count) = channel_slices(&mut kept);
+            self.front(&mut slices[..channel_count]);
+            let mut inputs: [&[f32]; MOST_CHANNELS] = [&[]; MOST_CHANNELS];
+            for (slice, channel) in inputs.iter_mut().zip(&kept) {
+                *slice = channel;
+            }
+            self.inner.split(sample_rate, &inputs[..channel_count], outputs);
+            self.split_input = kept;
+        }
         for output in outputs.iter_mut() {
-            let mut slices: Vec<&mut [f32]> = output.iter_mut().map(|channel| channel.as_mut_slice()).collect();
-            self.back(&mut slices);
+            let (mut slices, channel_count) = channel_slices(output);
+            self.back(&mut slices[..channel_count]);
         }
     }
     fn settings(&self) -> Value {

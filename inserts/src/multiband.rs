@@ -23,16 +23,13 @@
 //! | `surround` | each block of six in the order L R C LFE (Low Frequency Effects) Ls Rs: the five mains together, the LFE on its own. Channels left over link together. |
 
 use crate::truepeak::{TruePeakLimiter, CEILING_DECIBELS_TRUE_PEAK, LOOKAHEAD_MILLISECONDS, RELEASE_MILLISECONDS};
-use crate::Dsp;
+use crate::{Dsp, MOST_CHANNELS};
 use serde_json::{json, Map, Value};
 use wbs_crossover::M418;
 
 /// The fewest and the most bands.
 pub const MINIMUM_BANDS: usize = 3;
 pub const MAXIMUM_BANDS: usize = 5;
-
-/// The most channels of one MXL (Media eXchange Layer) flow: 64. Why: the room for channel slices on the stack.
-const MOST_CHANNELS: usize = 64;
 
 /// Each band's meter names (`gr_db_1`, `lim_1`, `needle_1` …). Why: `read_meters` gives fixed names, with no `format!`.
 const BAND_METERS: [[&str; 3]; MAXIMUM_BANDS] = [
