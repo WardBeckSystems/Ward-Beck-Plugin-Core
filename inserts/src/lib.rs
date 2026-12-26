@@ -28,6 +28,11 @@ pub trait Dsp: Send {
     fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String>;
     /// What the lamps, the meters and the screens of the face show, as JSON.
     fn meters(&self) -> Value;
+    /// Gives each meter of `meters` by name, as a number (a flag 0 or 1; no reading: NaN, not a number), without
+    /// allocating. The default gives none: a module that a plugin runs on its audio thread has its own.
+    ///
+    /// Why: `meters` builds JSON, and the audio thread must not allocate (WBSps.ca-Site-building-tools#43).
+    fn read_meters(&self, _visit: &mut dyn FnMut(&'static str, f32)) {}
     /// Process with a KEY input (planar; the M467's detector listens to it). A module without one ignores it.
     fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], _key: &[&[f32]]) {
         self.process(sample_rate, channels);
@@ -414,6 +419,14 @@ impl Dsp for Preamp {
     fn meters(&self) -> Value {
         self.inner.meters()
     }
+    fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+        self.inner.read_meters(visit);
+    }
+}
+
+/// A flag as a meter reads it: 0 or 1.
+fn flag_meter(flag: bool) -> f32 {
+    f32::from(u8::from(flag))
 }
 
 fn flag_setting(key: &str, value: &Value) -> Result<bool, String> {
@@ -534,6 +547,26 @@ mod m466 {
             let meters = self.dsp.meters;
             json!({"comp_gr_db": meters.comp_gr_db, "lim_gr_db": meters.lim_gr_db, "led6": meters.led6, "led12": meters.led12,
                    "comp_led": meters.comp_led, "lim_led": meters.lim_led, "out_dbfs": meters.out_dbfs})
+        }
+
+        fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+            let meters = self.dsp.meters;
+            visit("comp_gr_db", meters.comp_gr_db);
+            visit("lim_gr_db", meters.lim_gr_db);
+            visit("led6", super::flag_meter(meters.led6));
+            visit("led12", super::flag_meter(meters.led12));
+            visit("comp_led", super::flag_meter(meters.comp_led));
+            visit("lim_led", super::flag_meter(meters.lim_led));
+            visit("out_dbfs", meters.out_dbfs);
+        }
+    }
+
+    impl Insert {
+        /// The INSERT key and the GAIN REDUCTION / VU key in VU, as (in, VU). Why: M466Part asks each block on the audio
+        /// thread, where `settings` (JSON, JavaScript Object Notation) would allocate (WBSps.ca-Site-building-tools#43).
+        pub fn keys_in(&self) -> (bool, bool) {
+            let settings = self.dsp.settings();
+            (settings.insert, settings.meter_vu)
         }
     }
 }

@@ -335,6 +335,18 @@ impl TruePeakLimiter {
             "latency_ms": (latency as f64 * 1000.0 / rate as f64 * 1000.0).round() / 1000.0,
         })
     }
+
+    /// The meters of `meters` by name, as numbers. Why: the audio thread must not allocate.
+    pub fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+        let rate = if self.shape.0 > 0 { self.shape.0 } else { 48_000 };
+        let latency = if self.insert { self.lookahead_samples(rate) } else { 0 };
+        visit("lamp", super::flag_meter(self.insert));
+        visit("gr_db", (self.gain_reduction_decibels * 10.0).round() / 10.0);
+        visit("lim", super::flag_meter(self.insert && self.gain_reduction_decibels >= 1.0));
+        visit("out_dbtp", if self.output_decibels_true_peak > -120.0 { (self.output_decibels_true_peak * 10.0).round() / 10.0 } else { f32::NAN });
+        visit("latency_samples", latency as f32);
+        visit("latency_ms", ((latency as f64 * 1000.0 / rate as f64 * 1000.0).round() / 1000.0) as f32);
+    }
 }
 
 /// The channels with their numbers. Why: the per-sample loops write one sample of each channel.

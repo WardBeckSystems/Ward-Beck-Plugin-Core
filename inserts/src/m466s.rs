@@ -364,6 +364,16 @@ impl Dsp for Insert {
         json!({"red_db": (module.reduction_decibels * 10.0).round() / 10.0, "nr_led": on && module.reduction_decibels > 3.0, "led6": on && module.reduction_decibels > 6.0, "led12": on && module.reduction_decibels > 12.0,
                "noise_dbfs": (module.noise_decibels * 10.0).round() / 10.0, "learning": module.settings.learn})
     }
+    fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+        let module = &self.dsp;
+        let on = module.settings.insert && module.settings.noise_reduction;
+        visit("red_db", (module.reduction_decibels * 10.0).round() / 10.0);
+        visit("nr_led", super::flag_meter(on && module.reduction_decibels > 3.0));
+        visit("led6", super::flag_meter(on && module.reduction_decibels > 6.0));
+        visit("led12", super::flag_meter(on && module.reduction_decibels > 12.0));
+        visit("noise_dbfs", (module.noise_decibels * 10.0).round() / 10.0);
+        visit("learning", super::flag_meter(module.settings.learn));
+    }
 }
 
 #[cfg(test)]

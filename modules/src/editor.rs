@@ -70,10 +70,8 @@ impl Wiring for Wired<'_> {
     }
 
     fn meter(&self, name: &str) -> f32 {
-        if let Ok(meters) = self.shared.meters.try_lock() {
-            if let Some((_, value)) = meters.iter().find(|(meter_name, _)| meter_name == name) {
-                return *value;
-            }
+        if let Some(value) = self.shared.meters.get(name) {
+            return value;
         }
         if name == "vu" { self.shared.vu() } else { 0.0 }
     }
@@ -143,15 +141,20 @@ mod tests {
         }
     }
 
-    /// Each meter name reads its own entry, wherever it sits in the list; a name with no entry reads nothing.
+    /// Each meter name reads its own slot, whatever order the module gives them in; a name with no reading reads 0.
     #[test]
     fn each_meter_reads_its_own_entry() {
-        let parameters = ModuleParameters::new(crate::IDS[0], false);
+        let parameters = ModuleParameters::new("M466X", false);
         let shared = Shared::default();
-        *shared.meters.lock().unwrap() = vec![("first".to_string(), 0.25), ("second".to_string(), 0.75)];
+        shared.meters.publish(&*wbs_inserts::Insert::new("M466X").expect("listed").dsp);
         let wired = Wired { parameters: &parameters, shared: &shared };
-        assert_eq!(wired.meter("second"), 0.75);
-        assert_eq!(wired.meter("first"), 0.25);
+        assert_eq!(wired.meter("lamp"), 1.0);
+        assert_eq!(wired.meter("gr_db_3"), 0.0);
+        assert!(shared.meters.get("latency").is_some_and(|samples| samples > 0.0));
         assert_eq!(wired.meter("absent"), 0.0);
+        // A module that gives none of them leaves no old reading behind.
+        shared.meters.publish(&*wbs_inserts::Insert::new("M425").expect("listed").dsp);
+        assert_eq!(wired.meter("lamp"), 0.0);
+        assert_eq!(shared.meters.get("latency"), None);
     }
 }

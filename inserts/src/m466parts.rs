@@ -98,7 +98,7 @@ impl Dsp for M466Part {
         }
         let key = if self.keyed() { key } else { &[] };
         self.inner.process_keyed(sample_rate, channels, key);
-        let on = self.inner.settings()["insert"].as_bool().unwrap_or(true);
+        let (on, _) = self.inner.keys_in();
         let makeup_gain = if on && self.has_makeup() { 10f32.powf(self.makeup_decibels / 20.0) } else { 1.0 };
         let mut peak = 0f32;
         for channel in channels.iter_mut() {
@@ -170,6 +170,46 @@ impl Dsp for M466Part {
         };
         meters["vu"] = json!((needle * 10.0).round() / 10.0);
         meters
+    }
+    fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+        let round_tenth = |value: f32| (value * 10.0).round() / 10.0;
+        let output = self.output_decibels_full_scale;
+        let output_needle = (output + 20.0).clamp(-20.0, 3.0);
+        if self.true_peak_on() {
+            let (mut gain_reduction, mut on) = (0.0f32, false);
+            self.true_peak_limiter.read_meters(&mut |name, value| {
+                match name {
+                    "gr_db" => gain_reduction = value,
+                    "lamp" => on = value > 0.5,
+                    _ => {}
+                }
+                visit(name, value);
+            });
+            visit("led6", super::flag_meter(on && gain_reduction >= 6.0));
+            visit("led12", super::flag_meter(on && gain_reduction >= 12.0));
+            visit("lim_led", super::flag_meter(on && gain_reduction >= 1.0));
+            visit("out_dbfs", round_tenth(output));
+            visit("vu", round_tenth(output_needle));
+            return;
+        }
+        let mut compression = 0.0f32;
+        self.inner.read_meters(&mut |name, value| {
+            if name == "comp_gr_db" {
+                compression = value;
+            }
+            // The M466's own output reading is replaced by the one after MAKEUP.
+            if name != "out_dbfs" {
+                visit(name, value);
+            }
+        });
+        visit("out_dbfs", round_tenth(output));
+        let gain_reduction_needle = -compression.clamp(0.0, 20.0);
+        let needle = match self.part {
+            Part::Compressor if !self.inner.keys_in().1 => gain_reduction_needle,
+            Part::DeEsser => gain_reduction_needle,
+            _ => output_needle,
+        };
+        visit("vu", round_tenth(needle));
     }
 }
 

@@ -30,6 +30,18 @@ use wbs_crossover::M418;
 /// The fewest and the most bands.
 pub const MINIMUM_BANDS: usize = 3;
 pub const MAXIMUM_BANDS: usize = 5;
+
+/// The most channels of one MXL (Media eXchange Layer) flow: 64. Why: the room for channel slices on the stack.
+const MOST_CHANNELS: usize = 64;
+
+/// Each band's meter names (`gr_db_1`, `lim_1`, `needle_1` …). Why: `read_meters` gives fixed names, with no `format!`.
+const BAND_METERS: [[&str; 3]; MAXIMUM_BANDS] = [
+    ["gr_db_1", "lim_1", "needle_1"],
+    ["gr_db_2", "lim_2", "needle_2"],
+    ["gr_db_3", "lim_3", "needle_3"],
+    ["gr_db_4", "lim_4", "needle_4"],
+    ["gr_db_5", "lim_5", "needle_5"],
+];
 /// The ranges of the controls that the M466L's limiter does not share.
 pub const THRESHOLD_DECIBELS: (f32, f32) = (-30.0, 0.0);
 pub const MAKEUP_DECIBELS: (f32, f32) = (0.0, 20.0);
@@ -147,9 +159,17 @@ fn numbered(key: &str, prefix: &str, suffix: &str, count: usize) -> Option<usize
     (1..=count).contains(&number).then(|| number - 1)
 }
 
-/// The channels of `group` out of `planar`, as a limiter takes them.
-fn group_channels<'a>(planar: impl Iterator<Item = &'a mut [f32]>, group: &[usize]) -> Vec<&'a mut [f32]> {
-    planar.enumerate().filter(|(channel, _)| group.contains(channel)).map(|(_, samples)| samples).collect()
+/// The channels of `group` out of `planar`, as a limiter takes them: slices on the stack and how many are filled.
+///
+/// Why: once for each band and group on every block, on the audio thread, which must not allocate.
+fn group_channels<'a>(planar: impl Iterator<Item = &'a mut [f32]>, group: &[usize]) -> ([&'a mut [f32]; MOST_CHANNELS], usize) {
+    let mut slices: [&'a mut [f32]; MOST_CHANNELS] = std::array::from_fn(|_| <&mut [f32]>::default());
+    let mut channel_count = 0;
+    for (slice, (_, samples)) in slices.iter_mut().zip(planar.enumerate().filter(|(channel, _)| group.contains(channel))) {
+        *slice = samples;
+        channel_count += 1;
+    }
+    (slices, channel_count)
 }
 
 impl MultibandLimiter {
@@ -241,8 +261,11 @@ impl Dsp for MultibandLimiter {
             return;
         }
         self.fit(sample_rate, channels.len());
-        let input: Vec<&[f32]> = channels.iter().map(|channel| &**channel).collect();
-        self.crossover.split(sample_rate, &input, &mut self.band_audio);
+        let mut input: [&[f32]; MOST_CHANNELS] = [&[]; MOST_CHANNELS];
+        for (slice, channel) in input.iter_mut().zip(channels.iter()) {
+            *slice = channel;
+        }
+        self.crossover.split(sample_rate, &input[..channels.len().min(MOST_CHANNELS)], &mut self.band_audio);
         let controls = self.controls;
         let any_solo = controls.band[..controls.bands].iter().any(|band| band.solo);
         for channel in channels.iter_mut() {
@@ -252,8 +275,8 @@ impl Dsp for MultibandLimiter {
             let threshold = if band.bypass { BYPASS_THRESHOLD_DECIBELS } else { band.threshold_decibels };
             for (group, limiter) in self.groups.iter().zip(limiters) {
                 limiter.configure(threshold, controls.lookahead_milliseconds, band.release_milliseconds);
-                let mut slices = group_channels(audio.iter_mut().map(Vec::as_mut_slice), group);
-                limiter.process(sample_rate, &mut slices);
+                let (mut slices, channel_count) = group_channels(audio.iter_mut().map(Vec::as_mut_slice), group);
+                limiter.process(sample_rate, &mut slices[..channel_count]);
             }
             if any_solo && !band.solo {
                 continue;
@@ -269,8 +292,8 @@ impl Dsp for MultibandLimiter {
         let release = controls.band[..controls.bands].iter().fold(RELEASE_MILLISECONDS.1, |fastest, band| fastest.min(band.release_milliseconds));
         for (group, limiter) in self.groups.iter().zip(&mut self.ceiling_limiters) {
             limiter.configure(controls.ceiling_decibels_true_peak, controls.lookahead_milliseconds, release);
-            let mut slices = group_channels(channels.iter_mut().map(|channel| &mut **channel), group);
-            limiter.process(sample_rate, &mut slices);
+            let (mut slices, channel_count) = group_channels(channels.iter_mut().map(|channel| &mut **channel), group);
+            limiter.process(sample_rate, &mut slices[..channel_count]);
         }
     }
 
@@ -359,6 +382,19 @@ impl Dsp for MultibandLimiter {
         map.insert("lim".into(), json!(reduction >= 1.0));
         map.insert("latency".into(), json!(self.latency_samples(self.shape.map_or(48_000, |shape| shape.sample_rate))));
         Value::Object(map)
+    }
+    fn read_meters(&self, visit: &mut dyn FnMut(&'static str, f32)) {
+        visit("lamp", super::flag_meter(self.controls.insert));
+        for (band, [gain_reduction, limiting, needle]) in BAND_METERS.iter().enumerate() {
+            let reduction = self.band_limiters.get(band).map_or(0.0, |limiters| Self::reduction(limiters));
+            visit(gain_reduction, reduction);
+            visit(limiting, super::flag_meter(reduction >= 1.0));
+            visit(needle, -(reduction));
+        }
+        let reduction = Self::reduction(&self.ceiling_limiters);
+        visit("gr_db", reduction);
+        visit("lim", super::flag_meter(reduction >= 1.0));
+        visit("latency", self.latency_samples(self.shape.map_or(48_000, |shape| shape.sample_rate)) as f32);
     }
 }
 

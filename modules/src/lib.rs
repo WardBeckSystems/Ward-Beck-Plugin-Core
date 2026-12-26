@@ -24,10 +24,11 @@ mod editor;
 pub mod specifications;
 
 use nih_plug::prelude::*;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Map};
 use specifications::{Kind, Specification};
-use std::sync::{Arc, Mutex};
-use wbs_inserts::Insert;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock};
+use wbs_inserts::{Dsp, Insert};
 use wbs_panel::nih_plug_egui::EguiState;
 
 /// The modules of the bundle.
@@ -127,10 +128,54 @@ unsafe impl Params for ModuleParameters {
     }
 }
 
-/// What the audio thread hands the face: the DSP's meters (numbers and lamps) and the output's VU (Volume Unit).
+/// The most meters one module gives (the M466X: 19).
+const METER_SLOTS: usize = 32;
+
+/// The DSP's meters (numbers and lamps) in fixed atomic slots: the audio thread writes them, the face reads them. A
+/// slot takes a name when the module first gives it and keeps it.
+///
+/// Why: no lock and no allocation on the audio thread (WBSps.ca-Site-building-tools#43).
+#[derive(Default)]
+pub struct Meters {
+    slots: [(OnceLock<&'static str>, AtomicU32); METER_SLOTS],
+}
+
+impl Meters {
+    /// Writes each meter that `dsp` gives now; one that it gave before and not now reads nothing. Gives the module's
+    /// latency in samples (0 when it names none). Only the audio thread writes.
+    pub fn publish(&self, dsp: &dyn Dsp) -> u32 {
+        let (mut written, mut latency) = (0u32, 0u32);
+        dsp.read_meters(&mut |name, value| {
+            if name == "latency" || name == "latency_samples" {
+                latency = value as u32;
+            }
+            let slot = self.slots.iter().enumerate().find(|(_, (known, _))| known.get().is_none_or(|known| *known == name));
+            if let Some((place, (known, reading))) = slot {
+                // The value first: a face that sees the name then reads a value of this meter.
+                reading.store(value.to_bits(), Ordering::Relaxed);
+                let _ = known.set(name);
+                written |= 1 << place;
+            }
+        });
+        for (place, (_, reading)) in self.slots.iter().enumerate() {
+            if written & (1 << place) == 0 {
+                reading.store(f32::NAN.to_bits(), Ordering::Relaxed);
+            }
+        }
+        latency
+    }
+
+    /// The reading of meter `name`; None when the module does not give it now.
+    pub fn get(&self, name: &str) -> Option<f32> {
+        let (_, reading) = self.slots.iter().find(|(known, _)| known.get().is_some_and(|known| *known == name))?;
+        Some(f32::from_bits(reading.load(Ordering::Relaxed))).filter(|value| !value.is_nan())
+    }
+}
+
+/// What the audio thread hands the face: the DSP's meters and the output's VU (Volume Unit).
 #[derive(Default)]
 pub struct Shared {
-    pub meters: Mutex<Vec<(String, f32)>>,
+    pub meters: Meters,
     /// the output on a VU, decibels (0 VU = −20 decibels relative to full scale)
     pub vu: std::sync::atomic::AtomicU32,
 }
@@ -212,19 +257,38 @@ impl Core {
     }
 
     pub fn process<PluginType: Plugin>(&mut self, buffer: &mut Buffer, auxiliary: &mut AuxiliaryBuffers, context: &mut impl ProcessContext<PluginType>) -> ProcessStatus {
-        if self.params.list.iter().zip(&self.last).any(|(parameter, last)| parameter.plain().to_bits() != last.to_bits()) {
-            self.apply();
-        }
-        let sample_count = buffer.samples() as u32;
         let keyed = self.params.key.as_ref().is_some_and(|key| key.value());
         let channels = buffer.as_slice();
-        match auxiliary.inputs.first() {
+        let latency = match auxiliary.inputs.first() {
             Some(key_buffer) if keyed && key_buffer.channels() > 0 => {
                 let key_channels = key_buffer.as_slice_immutable();
                 let pair: [&[f32]; 2] = [&*key_channels[0], &*key_channels[key_channels.len().min(2) - 1]];
-                self.insert.dsp.process_keyed(self.rate, channels, &pair[..key_channels.len().min(2)]);
+                self.run(channels, Some(&pair[..key_channels.len().min(2)]))
             }
-            _ => self.insert.dsp.process(self.rate, channels),
+            _ => self.run(channels, None),
+        };
+        if let Some(latency_samples) = latency {
+            if latency_samples != self.latency {
+                self.latency = latency_samples;
+                context.set_latency_samples(self.latency);
+            }
+        }
+        ProcessStatus::Normal
+    }
+
+    /// One block: the parameters that changed, the module (with its KEY), the VU and, 30 times a second, the meters.
+    /// Gives the module's latency when the meters were read.
+    ///
+    /// Why apart from `process`: it is all of the audio thread's work that needs no host, so a test can count its
+    /// allocations.
+    fn run(&mut self, channels: &mut [&mut [f32]], key: Option<&[&[f32]]>) -> Option<u32> {
+        if self.params.list.iter().zip(&self.last).any(|(parameter, last)| parameter.plain().to_bits() != last.to_bits()) {
+            self.apply();
+        }
+        let sample_count = channels.first().map_or(0, |channel| channel.len()) as u32;
+        match key {
+            Some(key) => self.insert.dsp.process_keyed(self.rate, channels, key),
+            None => self.insert.dsp.process(self.rate, channels),
         }
         // the output on a VU (300 milliseconds): the louder channel's mean square
         let block_mean_square = channels.iter().map(|channel| channel.iter().map(|sample| sample * sample).sum::<f32>() / sample_count.max(1) as f32).fold(0.0f32, f32::max);
@@ -234,28 +298,11 @@ impl Core {
         self.shared.vu.store(vu.to_bits(), std::sync::atomic::Ordering::Relaxed);
         if self.to_meters <= sample_count {
             self.to_meters = self.rate / 30;
-            let meters = self.insert.dsp.meters();
-            if let Some(latency_samples) = meters.get("latency").and_then(Value::as_u64) {
-                if latency_samples as u32 != self.latency {
-                    self.latency = latency_samples as u32;
-                    context.set_latency_samples(self.latency);
-                }
-            }
-            if let (Some(meter_map), Ok(mut meters_out)) = (meters.as_object(), self.shared.meters.try_lock()) {
-                meters_out.clear();
-                for (name, value) in meter_map {
-                    let reading = match value {
-                        Value::Bool(flag) => f32::from(u8::from(*flag)),
-                        Value::Number(number) => number.as_f64().unwrap_or(0.0) as f32,
-                        _ => continue,
-                    };
-                    meters_out.push((name.clone(), reading));
-                }
-            }
+            Some(self.shared.meters.publish(&*self.insert.dsp))
         } else {
             self.to_meters -= sample_count;
+            None
         }
-        ProcessStatus::Normal
     }
 }
 
@@ -417,5 +464,57 @@ mod tests {
             }
             assert!(left.iter().chain(&right).all(|sample| sample.is_finite()), "{id}: not finite");
         }
+    }
+}
+
+/// Counts the allocations of the audio thread's work. Why: it must make none (WBSps.ca-Site-building-tools#43, #44).
+#[cfg(test)]
+mod allocation_tests {
+    use super::*;
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::cell::Cell;
+
+    thread_local! {
+        static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// The system's allocator, counting what this thread asks for.
+    struct Counting;
+
+    // SAFETY: every call is handed on to the system's allocator unchanged.
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            let _ = ALLOCATIONS.try_with(|count| count.set(count.get() + 1));
+            unsafe { System.alloc(layout) }
+        }
+        unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
+            unsafe { System.dealloc(pointer, layout) }
+        }
+    }
+
+    #[global_allocator]
+    static ALLOCATOR: Counting = Counting;
+
+    /// Every module of the bundle runs its blocks, meters included, without allocating once it has settled.
+    #[test]
+    fn a_steady_block_allocates_nothing() {
+        let mut offenders = Vec::new();
+        for id in IDS {
+            let mut core = Core::new(id, false);
+            let mut left: Vec<f32> = (0..512).map(|sample_index| (sample_index as f32 * 0.13).sin() * 0.9).collect();
+            let mut right = left.clone();
+            for _ in 0..200 {
+                core.run(&mut [&mut left[..], &mut right[..]], None);
+            }
+            let before = ALLOCATIONS.with(Cell::get);
+            for _ in 0..200 {
+                core.run(&mut [&mut left[..], &mut right[..]], None);
+            }
+            let made = ALLOCATIONS.with(Cell::get) - before;
+            if made > 0 {
+                offenders.push((id, made));
+            }
+        }
+        assert!(offenders.is_empty(), "allocations in 200 settled blocks: {offenders:?}");
     }
 }
