@@ -146,3 +146,7 @@ and it builds Windows, macOS and Linux and publishes the release.
 Plugins are built with [nih-plug](https://github.com/robbert-vdh/nih-plug).
 
 Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+
+## Reference documents
+
+- [SBOM.md](SBOM.md): Software Bill of Materials (SBOM) — Ward-Beck-Plugin-Core
