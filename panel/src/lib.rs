@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! Ward-Beck module front panels for plugin editors.
 //!
-//! [`Rack`] (module.rs) draws a module's face as the XTM (xtm.wbsps.ca) draws it, from the face.json the XTM (Ward-Beck XTM console) writes
+//! [`Rack`] (the `module` folder) draws a module's face as the XTM (xtm.wbsps.ca) draws it, from the face.json the XTM (Ward-Beck XTM console) writes
 //! beside each plugin crate (its `tools/plugin-faces.mjs`): the module plugins use it. [`Face`] below is the earlier
 //! kit, after the concept rack drawing, still used by the plugins that are not a module's (SONIC, the MXL (Media eXchange Layer) bridge).
 //!
