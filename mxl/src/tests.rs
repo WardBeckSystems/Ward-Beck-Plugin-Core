@@ -2,6 +2,7 @@
 //! Tests of the whole crate: a writer's flow found and read back.
 
 use super::*;
+use std::fs::File;
 
 fn unsigned_64_at(bytes: &[u8], offset: usize) -> u64 {
     let mut word = [0u8; 8];
