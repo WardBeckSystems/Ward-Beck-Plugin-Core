@@ -115,6 +115,23 @@ pub enum Size {
     Small,
 }
 
+/// Where a knob sits on its module, and how big it is: `along` and `across` in drawing units (as `Face::p`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KnobGeometry {
+    pub along: f32,
+    pub across: f32,
+    pub size: Size,
+}
+
+/// What a knob looks like: its cap's colour, the `scale` = (normalised position, legend) printed round it, and the
+/// number of `ticks` on that scale (under 2: none).
+#[derive(Clone, Copy, Debug)]
+pub struct KnobStyle<'legends> {
+    pub cap: Cap,
+    pub scale: &'legends [(f32, &'legends str)],
+    pub ticks: usize,
+}
+
 /// How a knob is drawn (`Face::dial`): `arc` its travel in degrees from 12 o'clock (the scale's 0 … 1), `wing` the
 /// winged outer ring of a concentric switch, `on_ring` the small knob on it, `legend_r` the legends' radius (drawing
 /// units: an `on_ring` knob's scale sits outside its ring), `small` the legends a size down.
@@ -486,22 +503,10 @@ impl Face {
         }
     }
 
-    /// A knob bound to any parameter. `scale` = (normalised position, legend) printed round it.
+    /// A knob bound to any parameter, placed by `geometry` and dressed by `style`.
     /// Drag up / down to turn (Shift: fine), double-click for the default, scroll to nudge.
-    #[allow(clippy::too_many_arguments)]
-    pub fn knob<Parameter: Param>(
-        &self,
-        ui: &mut Ui,
-        setter: &ParamSetter,
-        parameter: &Parameter,
-        along: f32,
-        across: f32,
-        size: Size,
-        cap: Cap,
-        scale: &[(f32, &str)],
-        ticks: usize,
-    ) -> Response {
-        self.dial(ui, setter, parameter, along, across, size, cap, scale, ticks, Dial::default())
+    pub fn knob<Parameter: Param>(&self, ui: &mut Ui, setter: &ParamSetter, parameter: &Parameter, geometry: KnobGeometry, style: KnobStyle) -> Response {
+        self.dial(ui, setter, parameter, geometry, style, Dial::default())
     }
 
     /// A knob drawn after the 400-series style guide (2026-12-07, the XTM's docs/DESIGN.md): moulded black Bakelite
@@ -509,20 +514,17 @@ impl Face {
     /// the centre to the cap's edge. `Dial::wing`: the winged outer ring of a concentric switch, a tapered tab each
     /// side, the white pointer on the reading one, a recessed collar (0.7) for the small knob on it. `Dial::on_ring`:
     /// that small knob, its cap alone (draw it after its ring: it takes the pointer over the ring's middle).
-    #[allow(clippy::too_many_arguments)]
     pub fn dial<Parameter: Param>(
         &self,
         ui: &mut Ui,
         setter: &ParamSetter,
         parameter: &Parameter,
-        along: f32,
-        across: f32,
-        size: Size,
-        cap: Cap,
-        scale: &[(f32, &str)],
-        ticks: usize,
+        geometry: KnobGeometry,
+        style: KnobStyle,
         options: Dial,
     ) -> Response {
+        let KnobGeometry { along, across, size } = geometry;
+        let KnobStyle { cap, scale, ticks } = style;
         let centre = self.p(along, across);
         let (skirt, tick_radius, legend_radius, font) = match size {
             Size::Large => (29.0, 32.0, 44.0, 10.0),

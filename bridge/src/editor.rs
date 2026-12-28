@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use wbs_panel::egui::{self, Frame, RichText};
 use wbs_panel::nih_plug_egui::{create_egui_editor, EguiState};
-use wbs_panel::{ink, Button, Cap, Face, Led, Size};
+use wbs_panel::{ink, Button, Cap, Face, KnobGeometry, KnobStyle, Led, Size};
 
 const LENGTH: f32 = 702.0;
 
@@ -51,7 +51,9 @@ fn draw(ui: &mut egui::Ui, face: &Face, setter: &ParamSetter, parameters: &Bridg
     face.push(ui, setter, &parameters.return_enabled, 425.0, mid, Size::Large, Button::White);
     lamp(face, ui, 382.0, mid, shared.return_lamp.load(Ordering::Relaxed));
 
-    face.knob(ui, setter, &parameters.level, 300.0, mid, Size::Large, Cap::Black, &[(0.0, "-60"), (0.73, "0"), (1.0, "+12")], 8);
+    let geometry = KnobGeometry { along: 300.0, across: mid, size: Size::Large };
+    let style = KnobStyle { cap: Cap::Black, scale: &[(0.0, "-60"), (0.73, "0"), (1.0, "+12")], ticks: 8 };
+    face.knob(ui, setter, &parameters.level, geometry, style);
     face.text(ui.painter(), 252.0, mid, "LEVEL", 10.0, ink::LABEL);
 
     // The RETURN flow picker: every flow the bridge's thread found, by domain and label
