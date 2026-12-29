@@ -5,7 +5,7 @@
 //!
 //! - M425 Trim Module (Trim.WBSps.ca, wbs-m425)
 //! - M468S Channel Shuffler (Channel-Shuffler.WBSps.ca, wbs-m468s): each output any of the flow's channels
-//! - M423 Long Delay (Long-Delay.WBSps.ca, wbs-m423)
+//! - M423 Long Delay (Long-Delay.WBSps.ca, wbs-m423), keyed with its COVER on: its KEY the cover sound
 //! - M464V Variable Filter (Variable-Filter.WBSps.ca, wbs-variable-filter)
 //! - M401F Feedback Suppressor (Feedback-Suppressor.WBSps.ca, wbs-feedback-suppressor)
 //! - M417 Ambient Compensator (Ambient-Compensator.WBSps.ca, wbs-ambient-compensator), keyed: its KEY the sensing
@@ -58,7 +58,6 @@ macro_rules! repository_insert {
 
 repository_insert!(M425, wbs_m425::Trim);
 repository_insert!(M468S, wbs_m468s::Shuffler);
-repository_insert!(M423, wbs_m423::LongDelay);
 repository_insert!(M464V, wbs_variable_filter::M464V, read_meters);
 repository_insert!(M401F, wbs_feedback_suppressor::M401F);
 repository_insert!(M406L, wbs_leveler::M406L, read_meters);
@@ -92,6 +91,8 @@ macro_rules! repository_insert_keyed {
 }
 
 repository_insert_keyed!(M417, wbs_ambient_compensator::M417);
+// the M423 Long Delay is keyed only with its COVER on: its KEY is the cover sound (XTM.WBSps.ca#282)
+repository_insert_keyed!(M423, wbs_m423::LongDelay);
 
 /// Makes split insert `$name` over the repository crate's type `$ty` (it also has `ways` and `split`). Why: a module that
 /// splits its input into ways (the M418 Crossover, XTM.WBSps.ca#127) is asked for its ways by the Tap's racks.
