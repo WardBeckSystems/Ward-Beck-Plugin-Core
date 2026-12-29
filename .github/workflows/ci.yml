@@ -35,6 +35,8 @@ jobs:
         run: python3 -I .github/scripts/file-length.py
       - name: Every reference document is one link from the read-me (WardBeckSystems/WBSps.ca-Site-building-tools#66)
         run: python3 -I .github/scripts/reference-links.py
+      - name: The complexity gate fails on what it has to (XTM (Ward-Beck XTM console) issue 300)
+        run: RUFF="pipx run ruff==0.15.11" python3 -I .github/actions/complexity-gate/test_complexity_gate.py
       - name: Tests   # --locked: a Cargo.lock that no longer matches the manifests fails the run (Ward-Beck-Plugin-Core#3)
         run: cargo test --workspace --locked
       - name: Lints   # the denied ones fail the run; warnings are listed only

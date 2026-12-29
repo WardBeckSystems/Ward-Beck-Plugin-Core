@@ -1,0 +1,31 @@
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# The complexity gate of every Ward-Beck repository that holds Rust or Python (XTM (Ward-Beck XTM console) issue 300):
+# fails on a new or grown complex function. Each repository calls this from .github/workflows/complexity.yml and keeps
+# its own .github/complexity-baseline.json. Submodules are not checked out: each is judged in its own repository.
+# What it refuses: .github/actions/complexity-gate/complexity-gate.py.
+name: Complexity
+on:
+  workflow_call:
+    inputs:
+      packages:
+        description: Further system packages (apt) that the Rust code needs to be checked
+        type: string
+        default: ""
+      submodules:
+        description: Check the submodules out too, for code that does not compile without them
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          submodules: ${{ inputs.submodules }}
+      - uses: WardBeckSystems/Ward-Beck-Plugin-Core/.github/actions/complexity-gate@main
+        with:
+          packages: ${{ inputs.packages }}

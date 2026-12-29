@@ -1,0 +1,40 @@
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# The complexity gate as one step, for a job that has checked a repository out (XTM (Ward-Beck XTM console) issue 300).
+# What it refuses, and the baseline and the settings it reads: complexity-gate.py beside this file.
+# A repository with nothing special calls .github/workflows/complexity.yml instead, which uses this.
+name: Complexity gate
+description: Fails on a new or grown complex Rust or Python function
+inputs:
+  packages:
+    description: Further system packages (apt) that the Rust code needs to be checked
+    default: ""
+  toolchain:
+    description: The Rust toolchain of a repository with no rust-toolchain file
+    default: "1.94.1"
+runs:
+  using: composite
+  steps:
+    - name: Rust toolchain and system libraries
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        test -n "$(git ls-files '*.rs' | head -n 1)" || exit 0
+        if [ -f rust-toolchain.toml ] || [ -f rust-toolchain ]; then
+          rustup component add clippy
+        else
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --component clippy
+        fi
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq libasound2-dev libudev-dev pkg-config libclang-dev libgl-dev libjack-dev \
+          libx11-xcb-dev libxcb1-dev libxcb-dri2-0-dev libxcb-icccm4-dev libxcursor-dev libxkbcommon-dev \
+          libxcb-shape0-dev libxcb-xfixes0-dev $PACKAGES > /dev/null
+    - name: Complexity gate (no new or grown complex function)
+      shell: bash
+      env:
+        RUFF: pipx run ruff==0.15.11
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        if [ ! -f rust-toolchain.toml ] && [ ! -f rust-toolchain ]; then export RUSTUP_TOOLCHAIN="$TOOLCHAIN"; fi
+        python3 -I "$GITHUB_ACTION_PATH/complexity-gate.py"
