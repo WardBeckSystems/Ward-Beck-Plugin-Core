@@ -123,6 +123,26 @@ each one as VST3 and as CLAP.
 [`plugin-release.yml`](.github/workflows/plugin-release.yml): push a tag `plugin-v<version>` in the module repo
 and it builds Windows, macOS and Linux and publishes the release.
 
+## The complexity gate of the Ward-Beck repositories
+
+One gate for every repository that holds Rust or Python (WardBeckSystems/XTM.WBSps.ca#300). It fails CI (Continuous
+Integration) on a new or grown complex function: `clippy::cognitive_complexity` over 25, `clippy::too_many_arguments`
+over 7, or `ruff --select C901` over 10. What is over a limit today is in each repository's
+`.github/complexity-baseline.json`.
+
+A repository calls it from `.github/workflows/complexity.yml` with
+`uses: WardBeckSystems/Ward-Beck-Plugin-Core/.github/workflows/complexity.yml@main`. A job that needs its own
+preparation uses the action `WardBeckSystems/Ward-Beck-Plugin-Core/.github/actions/complexity-gate@main` instead.
+
+To write a baseline again (only with a reason; making the function smaller is better), in a checkout of the judged
+repository, with this one beside it:
+
+    RUSTUP_TOOLCHAIN=1.94.1 RUFF="pipx run ruff==0.15.11" \
+      python3 -I ../Ward-Beck-Plugin-Core/.github/actions/complexity-gate/complexity-gate.py --write-baseline
+
+Folders that cannot be measured are named, with the reason, in `.github/complexity-gate.json`. The rules and their
+limits: [the script](.github/actions/complexity-gate/complexity-gate.py).
+
 ## In this repo
 
 | Folder | What |
