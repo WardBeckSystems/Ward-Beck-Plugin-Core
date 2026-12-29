@@ -1,0 +1,8 @@
+{
+ "clippy::cognitive_complexity | inserts/src/aec.rs | block": [
+  29
+ ],
+ "ruff C901 | inserts/reference/crosstalk_cancellation/audio/io.py | load": [
+  11
+ ]
+}

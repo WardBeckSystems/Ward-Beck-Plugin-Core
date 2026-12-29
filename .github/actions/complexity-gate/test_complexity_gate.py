@@ -77,6 +77,16 @@ class Rust(unittest.TestCase):
         self.assertEqual(gate.loose_rust_files(ROOT, files, {"other": "reason"}), ["docs/example.rs"])
 
 
+class Configuration(unittest.TestCase):
+    def test_features_are_read_for_each_workspace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / ".github").mkdir()
+            settings = {"default-features": ["."], "features": {"aax/rust": ["m404"]}}
+            (root / gate.CONFIGURATION).write_text(json.dumps(settings), encoding="utf-8")
+            self.assertEqual(gate.read_configuration(root), ({}, {".": [], "aax/rust": ["m404"]}))
+
+
 class Python(unittest.TestCase):
     def test_a_score_is_read(self):
         found = python_answer(1, [ruff_item("`check` is too complex (13 > 10)")])

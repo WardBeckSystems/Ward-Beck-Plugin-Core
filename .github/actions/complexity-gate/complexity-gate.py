@@ -25,7 +25,8 @@ got simpler may grow back to it.
 
 Reads, in the judged repository: .github/complexity-baseline.json; .github/complexity-gate.json if it is there:
     {"skip": {"<folder or file>": "<why it cannot be measured>"},
-     "default-features": ["<folder of a workspace whose features cannot all be on; . is the root>"]}
+     "default-features": ["<folder of a workspace whose features cannot all be on; . is the root>"],
+     "features": {"<folder of a workspace that builds only with certain features>": ["<feature>"]}}
   and the output of `cargo clippy`, `clippy-driver` and `ruff check`.
 Writes: nothing; with --write-baseline, the baseline.
 Needs: git; for Rust the toolchain with clippy (another version may score differently); for Python ruff (the
@@ -67,10 +68,14 @@ def tool_failure(tool, errors):
 
 
 def read_configuration(root):
-    """Gives (the skipped folders and files with their reasons, the workspaces that keep their default features)."""
+    """Gives (the skipped folders and files with their reasons, {workspace: the features it is checked with}).
+
+    A workspace that is not named is checked with all its features; an empty list means its default features."""
     path = root / CONFIGURATION
     settings = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    return settings.get("skip", {}), settings.get("default-features", [])
+    features = {folder: [] for folder in settings.get("default-features", [])}
+    features.update(settings.get("features", {}))
+    return settings.get("skip", {}), features
 
 
 def skipped(name, skip):
@@ -142,14 +147,16 @@ def compiler_errors(output):
     return "".join(errors)
 
 
-def workspace_findings(root, folder, all_features):
+def workspace_findings(root, folder, features):
     """Runs Clippy over one workspace and gives its output."""
     command = ["cargo", "clippy", "--workspace", "--all-targets", "--message-format=json",
                "--manifest-path", str(folder / "Cargo.toml"),
                # one build folder for all the workspaces, so that a dependency is checked once
                "--target-dir", os.environ.get("CARGO_TARGET_DIR") or str(root / "target/complexity")]
-    if all_features:
+    if features is None:
         command.append("--all-features")
+    elif features:
+        command += ["--features", ",".join(features)]
     code, output, errors = run(command + ["--"] + LINT_FLAGS, root)
     if code:
         tool_failure(f"cargo clippy in {folder}", errors + compiler_errors(output))
@@ -176,14 +183,14 @@ def loose_findings(root, name):
     return errors
 
 
-def rust_findings(root, files, skip, default_features):
+def rust_findings(root, files, skip, features):
     """Gives (lint, file, line, score) for each Rust function over a limit."""
     found = set()
     judged = {name for name in files if not skipped(name, skip)}
     for folder in rust_workspaces(root, judged):
         relative = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else str(folder)
         print(f"complexity gate: Clippy over {relative}", flush=True)
-        output = workspace_findings(root, folder, relative not in default_features)
+        output = workspace_findings(root, folder, features.get(relative))
         # a set: the library and its test build, or two workspaces, can report one place
         found |= clippy_findings(root, folder, output, judged)
     for name in loose_rust_files(root, files, skip):
@@ -244,11 +251,11 @@ def main(arguments=None):
     parser.add_argument("--write-baseline", action="store_true", help="record the functions that are over a limit now")
     options = parser.parse_args(arguments)
     root = pathlib.Path(options.root).resolve()
-    skip, default_features = read_configuration(root)
+    skip, features = read_configuration(root)
     for entry, reason in skip.items():
         print(f"complexity gate: NOT MEASURED {entry}: {reason}")
     files = tracked_files(root)
-    now = by_function(root, rust_findings(root, files, skip, default_features) | python_findings(root, files, skip))
+    now = by_function(root, rust_findings(root, files, skip, features) | python_findings(root, files, skip))
     path = root / BASELINE
     if options.write_baseline:
         path.parent.mkdir(exist_ok=True)
