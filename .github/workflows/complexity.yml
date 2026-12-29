@@ -11,6 +11,10 @@ on:
         description: Further system packages (apt) that the Rust code needs to be checked
         type: string
         default: ""
+      toolchain:
+        description: The Rust toolchain of a repository with no rust-toolchain file, when the pinned one is too old for it
+        type: string
+        default: "1.94.1"
       submodules:
         description: Check the submodules out too, for code that does not compile without them
         type: boolean
@@ -29,3 +33,4 @@ jobs:
       - uses: WardBeckSystems/Ward-Beck-Plugin-Core/.github/actions/complexity-gate@main
         with:
           packages: ${{ inputs.packages }}
+          toolchain: ${{ inputs.toolchain }}
