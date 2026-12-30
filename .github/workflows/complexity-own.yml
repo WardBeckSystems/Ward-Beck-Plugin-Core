@@ -1,10 +1,8 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 # The complexity gate over this repository itself (complexity.yml is the one that the others call).
 name: Complexity of Plugin-Core
+# By hand only: the checks run on the computer that releases (user, 2026-12-30: avoid GitHub CI).
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

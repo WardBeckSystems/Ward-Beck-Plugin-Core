@@ -2,10 +2,8 @@
 # CI: every test of the workspace (panel, mxl, bridge, inserts, web-dsp, xtask) and the lints (cargo clippy) on every push and pull request.
 # plugin-release.yml builds and packages the plugins; this is the gate.
 name: CI
+# By hand only: the checks run on the computer that releases (user, 2026-12-30: avoid GitHub CI).
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
