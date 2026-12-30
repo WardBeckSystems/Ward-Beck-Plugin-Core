@@ -2915,18 +2915,18 @@ dependencies = [
 
 [[package]]
 name = "wbs-m402b"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Effects-Equalizer#ca6635f1c3adbbf807ea5ba00e984f58f8eed657"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M402B-Effects-Equalizer#a5c1e23d7fc6ba498451e79fac76f760bf0627c0"
 
 [[package]]
 name = "wbs-m404"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer#2eacfb61d8142e279eba6646a39b322515ba4c2b"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M404-Equalizer#51e706eae0bdd350841683323bdd504d217f63cb"
 
 [[package]]
 name = "wbs-m406b"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compressor-Limiter#6ed5dae0d0f28b2e981018c22ae89e255cf36eb2"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compressor-Limiter#6096a56c600b13df985a4c9a00144d677c2f8907"
 
 [[package]]
 name = "wbs-m423"
@@ -2946,33 +2946,33 @@ dependencies = [
 
 [[package]]
 name = "wbs-m462"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462-Equalizer-Module#3c11006ee14387496f214a7dd26cb4f707e78cba"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462-Equalizer-Module#903ad34a933017a5d335384336dc3a1e6cb0c722"
 
 [[package]]
 name = "wbs-m462a"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module#897d232ce2d99cb01ef2d7ab3ccb66266d0c2808"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462A-Equalizer-Module#dcd6171dc4d9210b949551cd74b4c3aacda8d276"
 
 [[package]]
 name = "wbs-m462b"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module#f959fb91536b5e58c31ac4ffcdfdfcec64b3267a"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M462B-Equalizer-Module#e5f680ddeb1088846ed5e4a9f1e4afa698c4a47d"
 
 [[package]]
 name = "wbs-m464"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter#57c9afbc1199d5443eb5e805f7d2fef2f50e6ed7"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.FILTERS.M464-High-Pass-Low-Pass-Filter#c599451f4656579156ce5a637b7c2e9264e89e41"
 
 [[package]]
 name = "wbs-m466"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module#9bc5ad2fa0062a4779146fad33c8cdb31a8af750"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M466-Limiter-Compressor-Module#04f954acbfb9afbe7c4d371e0779ff2684cc4fd7"
 
 [[package]]
 name = "wbs-m467"
-version = "26.12.22"
-source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module#b196e9064178f24b001e2a4c110bc4da069c566a"
+version = "26.12.30"
+source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M467-Noise-Gate-and-Meter-Module#4e04d4f4418686f7dcde457cc3b239d0fe8d8a92"
 
 [[package]]
 name = "wbs-m468s"
