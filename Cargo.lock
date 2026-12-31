@@ -2817,7 +2817,7 @@ version = "26.12.30"
 [[package]]
 name = "wbs-fir-filter"
 version = "26.12.13"
-source = "git+https://github.com/WardBeckSystems/M404F-FIR-Filter.WBSps.ca#3e71ff186387415e4a4584a6776d3aedfa919534"
+source = "git+https://github.com/WardBeckSystems/M404F-FIR-Filter.WBSps.ca#97eed942a351b6a3b3d0ff6885bb8fd4fbc89bcf"
 dependencies = [
  "rustfft",
  "serde_json",
@@ -2826,7 +2826,7 @@ dependencies = [
 [[package]]
 name = "wbs-flanger"
 version = "26.12.13"
-source = "git+https://github.com/WardBeckSystems/M427-Flanger.WBSps.ca#b4372fea120aa27a6ccc8db02355ea54be899bf5"
+source = "git+https://github.com/WardBeckSystems/M427-Flanger.WBSps.ca#680f93808f1039a9781f0399d836e82abcd32efc"
 dependencies = [
  "serde_json",
 ]
@@ -2931,7 +2931,7 @@ source = "git+https://github.com/WardBeckSystems/MODULES.DYNAMICS.M406B-Compress
 [[package]]
 name = "wbs-m423"
 version = "26.12.13"
-source = "git+https://github.com/WardBeckSystems/M423-Long-Delay.WBSps.ca#f1cd84993d1ab7aa0491428e7001136d1b02dc83"
+source = "git+https://github.com/WardBeckSystems/M423-Long-Delay.WBSps.ca#07045add2ad065ab93fde0117eafce6469d06183"
 dependencies = [
  "serde_json",
 ]
