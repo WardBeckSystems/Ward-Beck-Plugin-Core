@@ -6,6 +6,50 @@ Every Ward-Beck module plugin, and what they share. **The plugins are free**: no
 activation, nothing locked ([LICENSE-PLUGINS.txt](LICENSE-PLUGINS.txt)). Each plugin lives in its own module repo
 (`MODULES.<CATEGORY>.<Mxxx>`, folder `SOFTWARE/plugin`) and depends on this repo's panel kit.
 
+## Manual
+
+**What it is for.** The plugins put the Ward-Beck modules in your DAW (digital audio workstation), the program where you
+record and mix. This repository also has what the plugins share, for people who build them.
+
+**How it works.** A plugin has the same sound processing as the module of the same name in the XTM. It works inside the
+DAW and needs no Audio Tap. The WBS MXL Bridge is different: it connects a track to MXL (Media eXchange Layer), where
+the Audio Tap and the XTM can use it. Each plugin has its own manual: see [Manuals](#manuals).
+
+### How to install a plugin
+
+1. Find the module in the table [Plugins](#plugins) and open its releases.
+2. Download the file for your system.
+3. Unzip it into the VST3 or the CLAP folder: see **Install** under [Plugins](#plugins).
+4. Start the DAW and let it search for plugins.
+5. Add the plugin to a track.
+
+The panel of the module opens, and the sound of the track goes through it.
+
+### How to send a track to the XTM
+
+1. Install the WBS MXL Bridge and add it to the track.
+2. Make sure that SEND is in. Its green lamp lights.
+3. Read the flow name on the panel.
+4. Pick this flow at a RECEIVER or a fader of the XTM.
+
+The meters of the XTM show the track. To bring a flow back into the track, push RETURN and pick the flow at FROM. The
+[bridge manual](bridge/MANUAL.md) has all controls.
+
+### How to remove a plugin
+
+1. Close the DAW.
+2. Run the uninstaller from the zip of the plugin ([uninstall/README.md](uninstall/README.md)).
+3. Read the list and confirm.
+
+### When it does not work
+
+| What you see | Cause | What to do |
+|---|---|---|
+| The DAW does not list the plugin. | The file is in the wrong folder, or the DAW did not search again. | Compare the folder with **Install**, then search again. |
+| macOS blocks the plugin. | The macOS builds are not notarised yet. | Run `xattr -dr com.apple.quarantine` on the plugin. |
+| The RETURN lamp of the bridge is amber and the track is silent. | No flow is picked, or its sender stopped. | Pick a flow at FROM and start its sender. |
+| The XTM does not list the flow of the bridge. | The Tap and the plugin use different MXL folders. | Set `WBS_SHM_BASE` to the same folder for both. |
+
 ## New features (newest first)
 
 | Date | Feature |
