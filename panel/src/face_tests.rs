@@ -88,6 +88,33 @@ fn dial_paints_its_scale_and_turns_with_its_value() {
 }
 
 #[test]
+fn knob_is_the_plain_dial() {
+    // `Face::knob` is kept (WardBeckSystems/WBSps.ca-Site-building-tools#134): the short call for a knob with no wing
+    // and no ring, so it must paint and write exactly what `Face::dial` with `Dial::default()` does
+    let (host, parameter) = (RecordingHost::default(), level(0.3));
+    let centre = face().screen_point(DIAL.0, DIAL.1);
+    let draw_knob = |ui: &mut Ui| {
+        let geometry = KnobGeometry { along: DIAL.0, across: DIAL.1, size: Size::Large };
+        let style = KnobStyle { cap: Cap::Red, scale: &[(0.0, "-20"), (1.0, "0")], ticks: 3 };
+        face().knob(ui, &ParamSetter::new(&host), &parameter, geometry, style);
+    };
+    let as_knob = with_screen(draw_knob, |screen| {
+        let painted = screen.rest();
+        screen.scroll(centre, 10.0);
+        painted
+    });
+    let knob_calls = host.take();
+    let as_dial = with_screen(|ui| draw_dial(ui, &host, &parameter), |screen| {
+        let painted = screen.rest();
+        screen.scroll(centre, 10.0);
+        painted
+    });
+    assert_eq!(as_knob, as_dial);
+    assert_eq!(knob_calls, host.take());
+    assert_eq!(knob_calls, whole_write(parameter.as_ptr(), 0.31));
+}
+
+#[test]
 fn keys_and_lever_write_what_they_switch() {
     let host = RecordingHost::default();
     let (first, second, fast) = (BoolParam::new("First", true), BoolParam::new("Second", false), BoolParam::new("Fast", false));
