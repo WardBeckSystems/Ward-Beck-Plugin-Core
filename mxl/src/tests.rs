@@ -17,14 +17,14 @@ fn scratch(name: &str) -> PathBuf {
     folder
 }
 
-fn test_flow(id: &str, channel_count: usize, ring_length: usize) -> FlowSpec {
-    FlowSpec {
+fn test_flow(id: &str, channel_count: usize, ring_length: usize) -> FlowSpecification {
+    FlowSpecification {
         id: id.into(),
         label: "Test".into(),
         description: String::new(),
         channels: channel_count,
         rate: 48000,
-        ring_len: ring_length,
+        ring_length,
         quantum: 64,
     }
 }
@@ -55,20 +55,20 @@ fn track_relabels_the_flow() {
     let base = scratch("track");
     let id = new_uuid();
     let writer = Writer::create(&base, &test_flow(&id, 2, 1000)).unwrap();
-    assert_eq!(Track::read(writer.dir()), None, "no script yet");
-    fs::write(writer.dir().join(TRACK_FILE), r#"{"number":3,"name":"KICK","project":"beat it","app":"REAPER"}"#).unwrap();
-    let track = Track::read(writer.dir()).unwrap();
+    assert_eq!(Track::read(writer.directory()), None, "no script yet");
+    fs::write(writer.directory().join(TRACK_FILE), r#"{"number":3,"name":"KICK","project":"beat it","app":"REAPER"}"#).unwrap();
+    let track = Track::read(writer.directory()).unwrap();
     assert_eq!(track.label("X"), "REAPER 3 KICK");
     assert_eq!(Track { name: String::new(), ..track.clone() }.label("X"), "REAPER 3");
-    relabel(writer.dir(), &track.label("X"), "d", Some(&track)).unwrap();
-    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.dir().join("flow_def.json")).unwrap()).unwrap();
+    relabel(writer.directory(), &track.label("X"), "d", Some(&track)).unwrap();
+    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.directory().join("flow_def.json")).unwrap()).unwrap();
     assert_eq!(flow_definition["label"], "REAPER 3 KICK");
     assert_eq!(flow_definition["track"]["name"], "KICK");
     assert_eq!(flow_definition["tags"]["urn:x-wbs:track-number"][0], "3");
     assert_eq!(flow_definition["tags"]["urn:x-nmos:tag:grouphint/v1.0"][0], "Ward-Beck Plugins", "other tags kept");
     assert_eq!(flow_definition["channel_count"], 2, "the rest kept");
-    relabel(writer.dir(), "REAPER 0B34", "d", None).unwrap();
-    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.dir().join("flow_def.json")).unwrap()).unwrap();
+    relabel(writer.directory(), "REAPER 0B34", "d", None).unwrap();
+    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.directory().join("flow_def.json")).unwrap()).unwrap();
     assert!(flow_definition.get("track").is_none() && flow_definition["tags"].get("urn:x-wbs:track-name").is_none());
     let _ = fs::remove_dir_all(&base);
 }
@@ -84,16 +84,16 @@ fn writer_layout_is_what_the_tap_reads() {
     for _ in 0..4 {
         writer.write(&[&left, &right]); // 1,200 frames into a 1,000-frame ring: wraps
     }
-    let (head, got) = tap_external_read(writer.dir(), 900, 300);
+    let (head, got) = tap_external_read(writer.directory(), 900, 300);
     assert_eq!(head, 200, "head index 1200 modulo the ring");
     // frames 900..1000 are the 4th block's 0..100 shifted: block 4 starts at ring 900
     assert_eq!(got[0][0], 0.0);
     assert_eq!(got[0][150], 150.0); // wrapped to ring 50
     assert_eq!(got[1][299], 10299.0);
-    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.dir().join("flow_def.json")).unwrap()).unwrap();
+    let flow_definition: Value = serde_json::from_slice(&fs::read(writer.directory().join("flow_def.json")).unwrap()).unwrap();
     assert_eq!(flow_definition["id"], id.as_str());
     assert_eq!(flow_definition["sample_rate"]["numerator"], 48000);
-    assert_eq!(fs::read(writer.dir().join("data")).unwrap().len(), DATA_HEADER_LENGTH);
+    assert_eq!(fs::read(writer.directory().join("data")).unwrap().len(), DATA_HEADER_LENGTH);
     assert!(base.join(PLUGINS_DOMAIN).join("domain_def.json").is_file());
 }
 
@@ -102,10 +102,10 @@ fn held_flow_is_active_and_removed_after() {
     let base = scratch("lock");
     let id = new_uuid();
     let writer = Writer::create(&base, &test_flow(&id, 1, 100)).unwrap();
-    let data_file = File::open(writer.dir().join("data")).unwrap();
+    let data_file = File::open(writer.directory().join("data")).unwrap();
     assert!(data_file.try_lock().is_err(), "the writer holds the lock on data (MXL: Active)");
     assert!(Writer::create(&base, &test_flow(&id, 1, 100)).is_err(), "a second writer for the same flow is refused");
-    let directory = writer.dir().to_path_buf();
+    let directory = writer.directory().to_path_buf();
     drop(writer);
     assert!(!directory.exists());
 }
@@ -118,7 +118,7 @@ fn listed_and_found_by_id_label_and_folder() {
     let all = list_flows(&base);
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].layout, Layout::Continuous);
-    assert_eq!((all[0].channels, all[0].rate, all[0].ring_len), (2, 48000, 480));
+    assert_eq!((all[0].channels, all[0].rate, all[0].ring_length), (2, 48000, 480));
     assert_eq!(all[0].domain, PLUGINS_DOMAIN_LABEL);
     assert!(find_flow(&base, &id).is_some());
     assert!(find_flow(&base, "Test").is_some());
@@ -233,15 +233,15 @@ fn a_ring_size_that_would_wrap_is_refused() {
     fs::write(flow_folder.join("channels"), [0u8; 16]).unwrap();
     assert_eq!(flow_at(&flow_folder, "domain"), None);
 
-    let flow = FlowInfo {
+    let flow = FlowInformation {
         id: "huge".into(),
         label: "huge".into(),
         domain: String::new(),
-        dir: flow_folder,
+        directory: flow_folder,
         layout: Layout::Continuous,
         channels: channel_count,
         rate: 48000,
-        ring_len: 4,
+        ring_length: 4,
     };
     assert_eq!(Reader::open(&flow).err().map(|error| error.kind()), Some(io::ErrorKind::InvalidData));
 
@@ -258,7 +258,7 @@ fn a_latency_on_a_very_short_ring_does_not_panic() {
     fs::create_dir_all(&base).unwrap();
     fs::write(base.join("ring.header"), [0u8; 64]).unwrap();
     fs::write(base.join("ring.data"), [0u8; 400]).unwrap();
-    let flow = FlowInfo { id: "short".into(), label: "short".into(), domain: String::new(), dir: base.clone(), layout: Layout::TapRing, channels: 1, rate: 48000, ring_len: 100 };
+    let flow = FlowInformation { id: "short".into(), label: "short".into(), domain: String::new(), directory: base.clone(), layout: Layout::TapRing, channels: 1, rate: 48000, ring_length: 100 };
     let mut reader = Reader::open(&flow).unwrap();
     reader.set_latency(1000);
     assert_eq!(reader.latency(), 50);
@@ -306,7 +306,7 @@ fn clock_locked_writer_sits_at_media_time() {
     let base = scratch("clock");
     let mut writer = Writer::create(&base, &test_flow(&new_uuid(), 1, 48000)).unwrap();
     writer.write(&[&[0.25f32; 480]]);
-    let now = media_index(tai_ns(), 48000);
+    let now = media_index(tai_nanoseconds(), 48000);
     assert!(now.abs_diff(writer.head_index()) < 2400, "head {} versus media time {}", writer.head_index(), now);
 }
 
@@ -326,11 +326,11 @@ fn a_flow_in_two_domains_is_listed_once_from_the_least_nested() {
     let copy = base.join("outer").join("inner").join(format!("{id}.mxl-flow"));
     fs::create_dir_all(&copy).unwrap();
     for file_name in ["flow_def.json", "data", "channels"] {
-        fs::copy(writer.dir().join(file_name), copy.join(file_name)).unwrap();
+        fs::copy(writer.directory().join(file_name), copy.join(file_name)).unwrap();
     }
     let flows = list_flows(&base);
     assert_eq!(flows.len(), 1, "{flows:?}");
-    assert_eq!((flows[0].domain.as_str(), flows[0].dir.as_path()), (PLUGINS_DOMAIN_LABEL, writer.dir()));
+    assert_eq!((flows[0].domain.as_str(), flows[0].directory.as_path()), (PLUGINS_DOMAIN_LABEL, writer.directory()));
     let _ = fs::remove_dir_all(&base);
 }
 

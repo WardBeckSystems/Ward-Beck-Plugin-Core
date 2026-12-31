@@ -23,7 +23,7 @@
 //! 256 samples late (5.3 milliseconds at 48 kilohertz). Without a KEY, or IN out: straight through, not late.
 
 use super::m466s::Fft;
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 const BLOCK_LENGTH: usize = 256;
@@ -316,7 +316,7 @@ impl EchoCanceller {
     }
 }
 
-impl Dsp for EchoCanceller {
+impl InsertProcessor for EchoCanceller {
     fn process(&mut self, _sample_rate: u32, _channels: &mut [&mut [f32]]) {
         // no KEY: nothing to cancel, straight through
         self.keyed_now = false;

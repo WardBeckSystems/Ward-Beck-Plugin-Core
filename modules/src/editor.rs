@@ -53,9 +53,9 @@ pub struct Wired<'a> {
 
 fn bind(parameter: &Parameter) -> Bind {
     match parameter {
-        Parameter::Float(inner) => Bind::param(inner),
-        Parameter::Integer(inner) => Bind::param(inner),
-        Parameter::Boolean(inner) => Bind::param(inner),
+        Parameter::Float(inner) => Bind::parameter(inner),
+        Parameter::Integer(inner) => Bind::parameter(inner),
+        Parameter::Boolean(inner) => Bind::parameter(inner),
     }
 }
 
@@ -146,14 +146,14 @@ mod tests {
     fn each_meter_reads_its_own_entry() {
         let parameters = ModuleParameters::new("M466X", false);
         let shared = Shared::default();
-        shared.meters.publish(&*wbs_inserts::Insert::new("M466X").expect("listed").dsp);
+        shared.meters.publish(&*wbs_inserts::InsertSlot::new("M466X").expect("listed").dsp);
         let wired = Wired { parameters: &parameters, shared: &shared };
         assert_eq!(wired.meter("lamp"), 1.0);
         assert_eq!(wired.meter("gr_db_3"), 0.0);
         assert!(shared.meters.get("latency").is_some_and(|samples| samples > 0.0));
         assert_eq!(wired.meter("absent"), 0.0);
         // A module that gives none of them leaves no old reading behind.
-        shared.meters.publish(&*wbs_inserts::Insert::new("M425").expect("listed").dsp);
+        shared.meters.publish(&*wbs_inserts::InsertSlot::new("M425").expect("listed").dsp);
         assert_eq!(wired.meter("lamp"), 0.0);
         assert_eq!(shared.meters.get("latency"), None);
     }

@@ -119,7 +119,7 @@ pub enum Size {
     Small,
 }
 
-/// Where a knob sits on its module, and how big it is: `along` and `across` in drawing units (as `Face::p`).
+/// Where a knob sits on its module, and how big it is: `along` and `across` in drawing units (as `Face::screen_point`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KnobGeometry {
     pub along: f32,
@@ -303,12 +303,12 @@ impl Face {
     }
 
     /// Screen point for drawing coordinates (x along the module, y across it).
-    pub fn p(&self, along: f32, across: f32) -> Pos2 {
+    pub fn screen_point(&self, along: f32, across: f32) -> Pos2 {
         Pos2::new(self.origin.x + across * self.scale, self.origin.y + (self.length - along) * self.scale)
     }
 
     /// Screen length for a drawing length.
-    pub fn s(&self, drawing_length: f32) -> f32 {
+    pub fn screen_length(&self, drawing_length: f32) -> f32 {
         drawing_length * self.scale
     }
 
@@ -319,7 +319,7 @@ impl Face {
     /// Anodised panel, silver trims down both long edges, thumb screws at both ends.
     pub fn panel(&self, painter: &Painter, badge: &str) {
         let rectangle = self.rectangle();
-        painter.rect_filled(rectangle.expand(self.s(6.0)), 0.0, ink::RACK);
+        painter.rect_filled(rectangle.expand(self.screen_length(6.0)), 0.0, ink::RACK);
         let colour_from = Color32::from_rgb;
         gradient_rectangle(
             painter,
@@ -328,7 +328,7 @@ impl Face {
             true,
         );
         let trim = [(0.0, Color32::WHITE), (0.45, colour_from(0xd2, 0xd6, 0xda)), (0.55, colour_from(0x9c, 0xa2, 0xa8)), (1.0, colour_from(0xe4, 0xe7, 0xea))];
-        let trim_width = self.s(4.5);
+        let trim_width = self.screen_length(4.5);
         gradient_rectangle(painter, Rect::from_min_size(rectangle.min, Vec2::new(trim_width, rectangle.height())), &trim, true);
         gradient_rectangle(painter, Rect::from_min_size(Pos2::new(rectangle.right() - trim_width, rectangle.top()), Vec2::new(trim_width, rectangle.height())), &trim, true);
         painter.rect_stroke(rectangle, 0.0, Stroke::new(1.0, ink::DARK), egui::StrokeKind::Inside);
@@ -347,13 +347,13 @@ impl Face {
     /// ward-beck.ca in the browser.
     pub fn wbs_logo(&self, painter: &Painter) {
         let rectangle = self.rectangle();
-        let logo_width = self.s(54.0);
+        let logo_width = self.screen_length(54.0);
         let scale = logo_width / logo::WIDTH;
-        let corner = Pos2::new(rectangle.right() - self.s(10.0) - logo_width, rectangle.bottom() - self.s(9.0) - logo::HEIGHT * scale);
+        let corner = Pos2::new(rectangle.right() - self.screen_length(10.0) - logo_width, rectangle.bottom() - self.screen_length(9.0) - logo::HEIGHT * scale);
         let area = Rect::from_min_size(corner, Vec2::new(logo_width, logo::HEIGHT * scale));
         let context = painter.ctx();
         let (pointer, clicked) = context.input(|input| (input.pointer.hover_pos(), input.pointer.primary_clicked()));
-        let hot = pointer.is_some_and(|point| area.expand(self.s(2.0)).contains(point));
+        let hot = pointer.is_some_and(|point| area.expand(self.screen_length(2.0)).contains(point));
         if hot {
             context.set_cursor_icon(egui::CursorIcon::PointingHand);
             if clicked {
@@ -383,8 +383,8 @@ impl Face {
     /// A mini black Robertson cheese head in an aluminium-edged hole, as the XTM's modules (`--wbs-screw`): never
     /// Phillips or slotted (Ward-Beck is Canadian). The square recess turned a little, as a driven screw sits.
     pub fn screw(&self, painter: &Painter, along: f32, across: f32) {
-        let centre = self.p(along, across);
-        let scale = self.s(10.5) / 8.4; // the XTM screw's 18-unit drawing, its rim 8.4
+        let centre = self.screen_point(along, across);
+        let scale = self.screen_length(10.5) / 8.4; // the XTM screw's 18-unit drawing, its rim 8.4
         let colour_from = Color32::from_rgb;
         radial(painter, centre, 8.4 * scale, &[(0.0, colour_from(0xee, 0xf0, 0xf2)), (0.5, colour_from(0xa9, 0xaf, 0xb5)), (1.0, colour_from(0xd7, 0xdb, 0xdf))], Vec2::new(-0.3, -0.3));
         painter.circle_filled(centre, 6.9 * scale, colour_from(0x05, 0x06, 0x07));
@@ -400,7 +400,7 @@ impl Face {
 
     /// Level lettering centred on (x, y).
     pub fn text(&self, painter: &Painter, along: f32, across: f32, label: &str, size: f32, colour: Color32) {
-        let rectangle = painter.text(self.p(along, across), Align2::CENTER_CENTER, label, FontId::proportional(self.s(size)), colour);
+        let rectangle = painter.text(self.screen_point(along, across), Align2::CENTER_CENTER, label, FontId::proportional(self.screen_length(size)), colour);
         if map::on() {
             map::note(painter.ctx(), "text", label, "", rectangle);
         }
@@ -408,8 +408,8 @@ impl Face {
 
     /// An LED at (x, y); `on` lights it with its glow.
     pub fn led(&self, painter: &Painter, along: f32, across: f32, colour: Led, on: bool) {
-        let centre = self.p(along, across);
-        let radius = self.s(6.0);
+        let centre = self.screen_point(along, across);
+        let radius = self.screen_length(6.0);
         let [hot, body, rim] = colour.colours();
         if on {
             for ring_index in 0..6 {
@@ -419,7 +419,7 @@ impl Face {
         } else {
             radial(painter, centre, radius, &[(0.0, mix_colours(body, Color32::BLACK, 0.55)), (0.6, mix_colours(rim, Color32::BLACK, 0.5)), (1.0, Color32::BLACK)], Vec2::new(-0.3, -0.3));
         }
-        painter.circle_stroke(centre, radius, Stroke::new(self.s(1.2), Color32::from_rgb(0x14, 0x16, 0x18)));
+        painter.circle_stroke(centre, radius, Stroke::new(self.screen_length(1.2), Color32::from_rgb(0x14, 0x16, 0x18)));
         if map::on() {
             map::note(painter.ctx(), "led", &format!("{colour:?}"), if on { "on" } else { "off" }, Rect::from_center_size(centre, Vec2::splat(2.0 * radius)));
         }
@@ -428,12 +428,12 @@ impl Face {
     /// A latching push-button bound to a `BoolParam`; pressed in = on.
     #[allow(clippy::too_many_arguments)]
     pub fn push(&self, ui: &mut Ui, setter: &ParamSetter, parameter: &BoolParam, along: f32, across: f32, size: Size, colour: Button) -> Response {
-        let centre = self.p(along, across);
+        let centre = self.screen_point(along, across);
         let (ring, cap) = match size {
             Size::Large => (19.5, 17.0),
             Size::Small => (14.0, 11.8),
         };
-        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.s(ring * 2.0))), ui.id().with(parameter.name()), Sense::click());
+        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.screen_length(ring * 2.0))), ui.id().with(parameter.name()), Sense::click());
         if response.clicked() {
             setter.begin_set_parameter(parameter);
             setter.set_parameter(parameter, !parameter.value());
@@ -442,19 +442,19 @@ impl Face {
         let on = parameter.value();
         let painter = ui.painter();
         if !on {
-            shadow(painter, centre, self.s(ring), self.scale);
+            shadow(painter, centre, self.screen_length(ring), self.scale);
         }
-        painter.circle_filled(centre, self.s(ring), ink::DARK);
+        painter.circle_filled(centre, self.screen_length(ring), ink::DARK);
         let colour_from = Color32::from_rgb;
         let (stops, edge) = match colour {
             Button::Red => (vec![(0.0, colour_from(0xff, 0x6a, 0x52)), (0.65, colour_from(0xdf, 0x33, 0x18)), (1.0, colour_from(0x8b, 0x19, 0x07))], colour_from(0xff, 0x8b, 0x78)),
             Button::White => (vec![(0.0, Color32::WHITE), (0.65, colour_from(0xd5, 0xd9, 0xde)), (1.0, colour_from(0x8c, 0x92, 0x98))], Color32::WHITE),
         };
         // Pressed in: the cap sits lower (smaller, darker, no shadow).
-        let (radius, dim) = if on { (self.s(cap) * 0.93, 0.22) } else { (self.s(cap), 0.0) };
+        let (radius, dim) = if on { (self.screen_length(cap) * 0.93, 0.22) } else { (self.screen_length(cap), 0.0) };
         let stops: Vec<(f32, Color32)> = stops.into_iter().map(|(position, colour)| (position, mix_colours(colour, Color32::BLACK, dim))).collect();
         radial(painter, centre, radius, &stops, Vec2::new(-0.3, -0.4));
-        painter.circle_stroke(centre, radius, Stroke::new(self.s(0.8), mix_colours(edge, Color32::BLACK, dim)));
+        painter.circle_stroke(centre, radius, Stroke::new(self.screen_length(0.8), mix_colours(edge, Color32::BLACK, dim)));
         if map::on() {
             map::note(painter.ctx(), "push", parameter.name(), if on { "in" } else { "out" }, response.rect);
         }
@@ -463,20 +463,20 @@ impl Face {
 
     /// A bat-handle lever switch bound to a `BoolParam`: down-left = off, up-right = on.
     pub fn lever(&self, ui: &mut Ui, setter: &ParamSetter, parameter: &BoolParam, along: f32, across: f32) -> Response {
-        let centre = self.p(along, across);
-        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.s(28.0))), ui.id().with(parameter.name()), Sense::click());
+        let centre = self.screen_point(along, across);
+        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.screen_length(28.0))), ui.id().with(parameter.name()), Sense::click());
         if response.clicked() {
             setter.begin_set_parameter(parameter);
             setter.set_parameter(parameter, !parameter.value());
             setter.end_set_parameter(parameter);
         }
         let painter = ui.painter();
-        shadow(painter, centre, self.s(11.0), self.scale);
-        painter.circle(centre, self.s(11.0), Color32::from_rgb(0x16, 0x18, 0x1b), Stroke::new(self.s(1.5), Color32::from_rgb(0x6c, 0x74, 0x7c)));
-        painter.circle_filled(centre, self.s(6.5), Color32::from_rgb(0xc8, 0xcf, 0xd6));
+        shadow(painter, centre, self.screen_length(11.0), self.scale);
+        painter.circle(centre, self.screen_length(11.0), Color32::from_rgb(0x16, 0x18, 0x1b), Stroke::new(self.screen_length(1.5), Color32::from_rgb(0x6c, 0x74, 0x7c)));
+        painter.circle_filled(centre, self.screen_length(6.5), Color32::from_rgb(0xc8, 0xcf, 0xd6));
         let tip = if parameter.value() { Vec2::new(7.0, -7.0) } else { Vec2::new(-7.0, 7.0) } * self.scale;
-        painter.line_segment([centre, centre + tip], Stroke::new(self.s(4.0), Color32::from_rgb(0xee, 0xf2, 0xf6)));
-        painter.circle_filled(centre + tip, self.s(3.0), Color32::WHITE);
+        painter.line_segment([centre, centre + tip], Stroke::new(self.screen_length(4.0), Color32::from_rgb(0xee, 0xf2, 0xf6)));
+        painter.circle_filled(centre + tip, self.screen_length(3.0), Color32::WHITE);
         if map::on() {
             map::note(painter.ctx(), "lever", parameter.name(), if parameter.value() { "on" } else { "off" }, response.rect);
         }
@@ -529,7 +529,7 @@ impl Face {
     ) -> Response {
         let KnobGeometry { along, across, size } = geometry;
         let KnobStyle { cap, scale, ticks } = style;
-        let centre = self.p(along, across);
+        let centre = self.screen_point(along, across);
         let (skirt, tick_radius, legend_radius, font) = match size {
             Size::Large => (29.0, 32.0, 44.0, 10.0),
             Size::Small => (21.0, 22.0, 32.0, 9.5),
@@ -543,7 +543,7 @@ impl Face {
         let font = if options.small { font * 0.85 } else { font };
         let id = ui.id().with(parameter.name());
         let hit = if options.on_ring { skirt * 2.0 } else { skirt * 2.2 };
-        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.s(hit))), id, Sense::click_and_drag());
+        let response = ui.interact(Rect::from_center_size(centre, Vec2::splat(self.screen_length(hit))), id, Sense::click_and_drag());
         let normalised = parameter.modulated_normalized_value();
         if response.drag_started() {
             setter.begin_set_parameter(parameter);
@@ -579,28 +579,28 @@ impl Face {
         let angle_of = |travel: f32| (arc_start + (arc_end - arc_start) * travel).to_radians(); // 0 = straight up, clockwise
         let direction_of = |turn: f32| Vec2::new(turn.sin(), -turn.cos());
         // Scale: ticks, then the legends (a true minus sign)
-        let tick_stroke = Stroke::new(self.s(1.2), ink::TICK);
+        let tick_stroke = Stroke::new(self.screen_length(1.2), ink::TICK);
         if ticks > 1 {
             for tick_index in 0..ticks {
                 let tick_direction = direction_of(angle_of(tick_index as f32 / (ticks - 1) as f32));
-                painter.line_segment([centre + tick_direction * self.s(tick_radius), centre + tick_direction * self.s(tick_radius + 5.0)], tick_stroke);
+                painter.line_segment([centre + tick_direction * self.screen_length(tick_radius), centre + tick_direction * self.screen_length(tick_radius + 5.0)], tick_stroke);
             }
         }
         for (position, legend) in scale {
             let legend = legend.strip_prefix('-').map_or_else(|| legend.to_string(), |digits| format!("−{digits}"));
-            painter.text(centre + direction_of(angle_of(*position)) * self.s(legend_radius), Align2::CENTER_CENTER, legend, FontId::proportional(self.s(font)), ink::TINY);
+            painter.text(centre + direction_of(angle_of(*position)) * self.screen_length(legend_radius), Align2::CENTER_CENTER, legend, FontId::proportional(self.screen_length(font)), ink::TINY);
         }
         let colour_from = Color32::from_rgb;
         let angle = angle_of(normalised);
         let pointer_direction = direction_of(angle);
-        let radius = self.s(skirt);
+        let radius = self.screen_length(skirt);
         let [highlight, body, edge, pointer] = cap.colours();
-        let highlight_stroke = Stroke::new(self.s(0.75), Color32::from_rgba_unmultiplied(0x5a, 0x5f, 0x66, 0x80));
+        let highlight_stroke = Stroke::new(self.screen_length(0.75), Color32::from_rgba_unmultiplied(0x5a, 0x5f, 0x66, 0x80));
         if options.on_ring {
             radial(painter, centre, radius, &[(0.0, highlight), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
-            painter.circle_stroke(centre, radius, Stroke::new(self.s(1.5), colour_from(0x0a, 0x0b, 0x0d)));
+            painter.circle_stroke(centre, radius, Stroke::new(self.screen_length(1.5), colour_from(0x0a, 0x0b, 0x0d)));
             painter.circle_stroke(centre, radius * 0.96, highlight_stroke);
-            painter.line_segment([centre, centre + pointer_direction * radius * 0.9], Stroke::new(self.s(2.6), pointer));
+            painter.line_segment([centre, centre + pointer_direction * radius * 0.9], Stroke::new(self.screen_length(2.6), pointer));
             if map::on() {
                 map::note(painter.ctx(), "knob", parameter.name(), &parameter.to_string(), response.rect);
             }
@@ -623,23 +623,23 @@ impl Face {
                 vec![tab_point(-0.118, 1.235), tab_point(0.118, 1.235), tab_point(0.074, 0.824), tab_point(-0.074, 0.824)]
             };
             for direction_sign in [1.0, -1.0] {
-                painter.add(egui::Shape::convex_polygon(tab(direction_sign), colour_from(0x2a, 0x2d, 0x32), Stroke::new(self.s(1.2), colour_from(0x09, 0x0a, 0x0c))));
+                painter.add(egui::Shape::convex_polygon(tab(direction_sign), colour_from(0x2a, 0x2d, 0x32), Stroke::new(self.screen_length(1.2), colour_from(0x09, 0x0a, 0x0c))));
             }
-            painter.line_segment([centre + pointer_direction * radius * 0.868, centre + pointer_direction * radius * 1.206], Stroke::new(self.s(2.2), colour_from(0xf3, 0xf5, 0xf8)));
-            painter.line_segment([centre - pointer_direction * radius * 0.868, centre - pointer_direction * radius * 1.206], Stroke::new(self.s(1.2), colour_from(0x48, 0x4b, 0x52)));
+            painter.line_segment([centre + pointer_direction * radius * 0.868, centre + pointer_direction * radius * 1.206], Stroke::new(self.screen_length(2.2), colour_from(0xf3, 0xf5, 0xf8)));
+            painter.line_segment([centre - pointer_direction * radius * 0.868, centre - pointer_direction * radius * 1.206], Stroke::new(self.screen_length(1.2), colour_from(0x48, 0x4b, 0x52)));
         }
         radial(painter, centre, radius, &[(0.0, colour_from(0x3c, 0x40, 0x47)), (0.65, colour_from(0x1d, 0x1f, 0x23)), (1.0, colour_from(0x0b, 0x0c, 0x0e))], Vec2::new(-0.2, -0.3));
-        painter.circle_stroke(centre, radius, Stroke::new(self.s(1.5), colour_from(0x08, 0x09, 0x0b)));
+        painter.circle_stroke(centre, radius, Stroke::new(self.screen_length(1.5), colour_from(0x08, 0x09, 0x0b)));
         painter.circle_stroke(centre, radius * 0.972, highlight_stroke);
         if options.wing {
             painter.circle_filled(centre, radius * 0.705, colour_from(0x14, 0x16, 0x19));
-            painter.circle_stroke(centre, radius * 0.705, Stroke::new(self.s(1.2), colour_from(0x09, 0x0a, 0x0c)));
+            painter.circle_stroke(centre, radius * 0.705, Stroke::new(self.screen_length(1.2), colour_from(0x09, 0x0a, 0x0c)));
         } else {
             painter.circle_filled(centre, radius * 0.8, colour_from(0x14, 0x16, 0x19));
-            painter.circle_stroke(centre, radius * 0.8, Stroke::new(self.s(1.2), colour_from(0x09, 0x0a, 0x0c)));
+            painter.circle_stroke(centre, radius * 0.8, Stroke::new(self.screen_length(1.2), colour_from(0x09, 0x0a, 0x0c)));
             radial(painter, centre, radius * 0.68, &[(0.0, highlight), (0.6, body), (1.0, edge)], Vec2::new(-0.3, -0.4));
             painter.circle_stroke(centre, radius * 0.66, highlight_stroke);
-            painter.line_segment([centre, centre + pointer_direction * radius * 0.66], Stroke::new(self.s(2.4), pointer));
+            painter.line_segment([centre, centre + pointer_direction * radius * 0.66], Stroke::new(self.screen_length(2.4), pointer));
         }
         if map::on() {
             map::note(painter.ctx(), "knob", parameter.name(), &parameter.to_string(), response.rect);
@@ -650,11 +650,11 @@ impl Face {
     /// An edgewise VU (Volume Unit) meter (WBS cream face, red from 0 VU) between drawing `bottom_along` … `top_along` at `across`, needle at `vu`
     /// (VU decibels, −20 … +3). The scale runs along the module.
     pub fn edgewise_vu(&self, painter: &Painter, bottom_along: f32, top_along: f32, across: f32, depth: f32, vu: f32) {
-        let top_corner = self.p(top_along, across);
-        let bottom_corner = self.p(bottom_along, across + depth);
+        let top_corner = self.screen_point(top_along, across);
+        let bottom_corner = self.screen_point(bottom_along, across + depth);
         let outer = Rect::from_two_pos(top_corner, bottom_corner);
-        painter.rect_filled(outer, self.s(4.0), ink::DARK);
-        let face = outer.shrink(self.s(6.0));
+        painter.rect_filled(outer, self.screen_length(4.0), ink::DARK);
+        let face = outer.shrink(self.screen_length(6.0));
         let colour_from = Color32::from_rgb;
         gradient_rectangle(
             painter,
@@ -666,22 +666,22 @@ impl Face {
         let position_of = |level_decibels: f32| {
             let linear = 10f32.powf(level_decibels / 20.0);
             let fraction = ((linear - 0.1) / (1.4125 - 0.1)).clamp(0.0, 1.0);
-            let margin = self.s(9.0);
+            let margin = self.screen_length(9.0);
             face.bottom() - margin - fraction * (face.height() - 2.0 * margin)
         };
         let mid = face.center().x;
         let ink_colour = colour_from(0x2b, 0x23, 0x16);
         let red = colour_from(0xc4, 0x2b, 0x14);
-        painter.rect_filled(Rect::from_min_max(Pos2::new(mid - self.s(2.0), position_of(3.0)), Pos2::new(mid + self.s(2.0), position_of(0.0))), 0.0, red);
+        painter.rect_filled(Rect::from_min_max(Pos2::new(mid - self.screen_length(2.0), position_of(3.0)), Pos2::new(mid + self.screen_length(2.0), position_of(0.0))), 0.0, red);
         for (level_decibels, legend) in [(-20.0, "20"), (-10.0, "10"), (-7.0, "7"), (-5.0, "5"), (-3.0, "3"), (-1.0, "1"), (0.0, "0"), (1.0, "1"), (2.0, "2"), (3.0, "3")] {
             let tick_position = position_of(level_decibels);
             let colour = if level_decibels >= 0.0 { red } else { ink_colour };
-            painter.line_segment([Pos2::new(mid - self.s(6.0), tick_position), Pos2::new(mid + self.s(1.0), tick_position)], Stroke::new(self.s(1.2), colour));
-            painter.text(Pos2::new(mid - self.s(12.0), tick_position), Align2::CENTER_CENTER, legend, FontId::proportional(self.s(8.5)), colour);
+            painter.line_segment([Pos2::new(mid - self.screen_length(6.0), tick_position), Pos2::new(mid + self.screen_length(1.0), tick_position)], Stroke::new(self.screen_length(1.2), colour));
+            painter.text(Pos2::new(mid - self.screen_length(12.0), tick_position), Align2::CENTER_CENTER, legend, FontId::proportional(self.screen_length(8.5)), colour);
         }
-        painter.text(Pos2::new(mid + self.s(12.0), face.center().y), Align2::CENTER_CENTER, "VU", FontId::proportional(self.s(10.0)), ink_colour);
+        painter.text(Pos2::new(mid + self.screen_length(12.0), face.center().y), Align2::CENTER_CENTER, "VU", FontId::proportional(self.screen_length(10.0)), ink_colour);
         let needle_position = position_of(vu);
-        painter.line_segment([Pos2::new(face.left() + self.s(2.0), needle_position), Pos2::new(face.right() - self.s(2.0), needle_position)], Stroke::new(self.s(2.2), colour_from(0xd4, 0x24, 0x0e)));
+        painter.line_segment([Pos2::new(face.left() + self.screen_length(2.0), needle_position), Pos2::new(face.right() - self.screen_length(2.0), needle_position)], Stroke::new(self.screen_length(2.2), colour_from(0xd4, 0x24, 0x0e)));
         gradient_rectangle(
             painter,
             face,

@@ -33,7 +33,7 @@
 //! The settings are positions (the switches) and values (the knobs); the decibels and hertz a position means are
 //! read only (accepted back and ignored, so the SDP (Session Description Protocol) control address can set them all).
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 use std::f64::consts::PI;
 
@@ -416,7 +416,7 @@ impl Default for Equaliser155 {
     }
 }
 
-impl Dsp for Equaliser155 {
+impl InsertProcessor for Equaliser155 {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate > 0 && sample_rate != self.rate {
             self.rate = sample_rate;
@@ -513,7 +513,7 @@ impl Default for Equaliser150 {
     }
 }
 
-impl Dsp for Equaliser150 {
+impl InsertProcessor for Equaliser150 {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate > 0 && sample_rate != self.rate {
             self.rate = sample_rate;
@@ -597,7 +597,7 @@ impl Default for ThreeBand {
     }
 }
 
-impl Dsp for ThreeBand {
+impl InsertProcessor for ThreeBand {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate > 0 && sample_rate != self.rate {
             self.rate = sample_rate;
@@ -648,7 +648,7 @@ mod tests {
     }
 
     /// Measures the gain of `dsp` at `frequency` with a sine: one second to settle, then the root mean square of the next half second.
-    fn measured_decibels(dsp: &mut dyn Dsp, frequency: f64) -> f64 {
+    fn measured_decibels(dsp: &mut dyn InsertProcessor, frequency: f64) -> f64 {
         let frames = (RATE * 1.5) as usize;
         let input: Vec<f32> = (0..frames).map(|frame| (2.0 * PI * frequency * frame as f64 / RATE).sin() as f32 * 0.25).collect();
         let mut output = input.clone();

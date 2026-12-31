@@ -36,7 +36,7 @@ in the audio path.
 6. **A shared crate, not code in each plugin.** `wbs-mxl` (this repo, `mxl/`): `Writer` and `Reader`, no
    nih-plug, no Tap code, only `memmap2` and `libc`/`windows` file locking. Every module plugin, the bridge, and
    later the Pro Tools builds use the same crate; the format is written in one place.
-7. **The writer.** `Writer::create(base, &FlowSpec)` makes the folder, writes
+7. **The writer.** `Writer::create(base, &FlowSpecification)` makes the folder, writes
    `flow_def.json` (NMOS-style: id, label, format audio, media_type audio/float32, sample_rate {numerator,
    denominator}, channel_count, bit_depth 32, domain id and label), the 2,064-byte `data` header and the
    zeroed `channels` ring, takes the lock and maps `data` and `channels` read-write.

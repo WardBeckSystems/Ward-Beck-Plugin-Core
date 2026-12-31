@@ -4,10 +4,10 @@
 //!
 //! Known answer: a steady 1 kilohertz tone at −30 decibels relative to full scale, 10 decibels under COMPRESSION THRESHOLD (−20 decibels relative to full scale): alone it passes untouched. Keyed
 //! by a −10 decibels relative to full scale tone (10 decibels over, SLOPE 2:1): about 5 decibels off (the peak detector rides the key's cycle: 4.3 decibels). The
-//! key silent: back to unity. Stereo, 256-frame blocks at 48 kilohertz, through `Preamp` (Insert::new) as the Tap's racks do.
+//! key silent: back to unity. Stereo, 256-frame blocks at 48 kilohertz, through `Preamp` (InsertSlot::new) as the Tap's racks do.
 
 use serde_json::json;
-use wbs_inserts::Insert;
+use wbs_inserts::InsertSlot;
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
@@ -20,7 +20,7 @@ fn sine(level_decibels: f32, frequency_hertz: f32, sample_count: usize) -> Vec<f
 
 /// Runs a stereo `x` through `ins` keyed by `key` (None: unkeyed), and gives the left output's level over its last
 /// 0.2 s, decibels relative to full scale (peak).
-fn level(insert: &mut Insert, stereo_input: &[f32], key: Option<&[f32]>) -> f32 {
+fn level(insert: &mut InsertSlot, stereo_input: &[f32], key: Option<&[f32]>) -> f32 {
     let (mut left, mut right) = (stereo_input.to_vec(), stereo_input.to_vec());
     let mut start = 0;
     while start < stereo_input.len() {
@@ -38,7 +38,7 @@ fn level(insert: &mut Insert, stereo_input: &[f32], key: Option<&[f32]>) -> f32 
 #[test]
 fn a_keyed_compressor_compresses_a_steady_tone_only_while_the_key_has_level() {
     for id in ["M466", "M466C"] {
-        let mut insert = Insert::new(id).expect(id);
+        let mut insert = InsertSlot::new(id).expect(id);
         assert!(insert.dsp.keyed(), "{id} takes a KEY");
         let mut settings_change = json!({"comp_thld_db": 0.0, "slope": 2.0, "comp_rls_s": 0.1});
         if id == "M466" {
@@ -55,8 +55,8 @@ fn a_keyed_compressor_compresses_a_steady_tone_only_while_the_key_has_level() {
         let after = level(&mut insert, &tone, Some(&quiet));
         assert!((after + 30.0).abs() < 0.05, "{id} key silent: back to unity: {after:.2}");
     }
-    assert!(!Insert::new("M466D").unwrap().dsp.keyed(), "the de-esser hears its own sibilance only");
-    assert!(Insert::new("M466L").unwrap().dsp.keyed());
+    assert!(!InsertSlot::new("M466D").unwrap().dsp.keyed(), "the de-esser hears its own sibilance only");
+    assert!(InsertSlot::new("M466L").unwrap().dsp.keyed());
 }
 
 /// The M466P was retired into the M466L (2026-12-13): a saved M466P loads as an M466L in TRUE PEAK, with its
@@ -64,7 +64,7 @@ fn a_keyed_compressor_compresses_a_steady_tone_only_while_the_key_has_level() {
 #[test]
 fn a_saved_peak_limiter_loads_as_the_limiter_in_true_peak() {
     use serde_json::json;
-    let mut insert = Insert::new("M466P").unwrap();
+    let mut insert = InsertSlot::new("M466P").unwrap();
     assert_eq!(insert.module, "M466L");
     insert.dsp.set(json!({"ceiling_dbtp": -6.0, "lookahead_ms": 2.0, "release_ms": 50.0, "drive_db": 6.0, "link": false}).as_object().unwrap()).unwrap();
     let settings = insert.dsp.settings();
@@ -72,7 +72,7 @@ fn a_saved_peak_limiter_loads_as_the_limiter_in_true_peak() {
     assert_eq!(settings["ceiling_dbtp"], -6.0);
     assert_eq!(settings["link"], false);
     assert!(!wbs_inserts::MODULES.iter().any(|module| module.id == "M466P"), "no M466P on offer");
-    let mut chains = wbs_inserts::Chains::new(&[]);
+    let mut chains = wbs_inserts::InsertChains::new(&[]);
     chains.load(&json!({"A": [{"module": "M466P", "on": true, "settings": {"ceiling_dbtp": -3.0}}]}));
     let saved = chains.save();
     assert_eq!(saved["A"][0]["module"], "M466L");

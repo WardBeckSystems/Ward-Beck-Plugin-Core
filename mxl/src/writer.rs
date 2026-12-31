@@ -2,7 +2,7 @@
 //! Writer: the MXL (Media eXchange Layer) flow a plugin makes and writes, and the track it comes from. JSON
 //! (JavaScript Object Notation) describes the flow.
 
-use crate::{claim_private_folder, open_options, read_json, ring_bytes, tai_ns, uuid_bytes, write_file};
+use crate::{claim_private_folder, open_options, read_json, ring_bytes, tai_nanoseconds, uuid_bytes, write_file};
 use crate::{DATA_HEADER_LENGTH, HEAD_INDEX_AT, PLUGINS_DOMAIN, PLUGINS_DOMAIN_ID, PLUGINS_DOMAIN_LABEL, RING_SECONDS};
 use memmap2::{MmapMut, MmapOptions};
 use serde_json::{json, Value};
@@ -26,7 +26,7 @@ pub fn data_header(flow_id: &str, channels: u32, rate: u64, quantum: u32, ring_l
     put(0x38, &0xFFFF_FFFF_0000_0000u64.to_le_bytes());
     put(0x88, &channels.to_le_bytes());
     put(0x8C, &ring_length.to_le_bytes());
-    let now = tai_ns();
+    let now = tai_nanoseconds();
     put(0xD0, &now.to_le_bytes());
     put(0xD8, &now.to_le_bytes());
     raw
@@ -37,7 +37,7 @@ pub fn data_header(flow_id: &str, channels: u32, rate: u64, quantum: u32, ring_l
 
 /// What a plugin's flow is.
 #[derive(Clone, Debug)]
-pub struct FlowSpec {
+pub struct FlowSpecification {
     /// The flow's universally unique identifier (kept in the plugin's state so a session writes to the same flow every time).
     pub id: String,
     pub label: String,
@@ -45,7 +45,7 @@ pub struct FlowSpec {
     pub channels: usize,
     pub rate: u32,
     /// Frames in the ring; 0 = [`RING_SECONDS`] at `rate`.
-    pub ring_len: usize,
+    pub ring_length: usize,
     /// Frames per block the writer expects (a hint for readers).
     pub quantum: usize,
 }
@@ -76,10 +76,10 @@ pub fn media_index(nanoseconds: u64, rate: u32) -> u64 {
 
 impl Writer {
     /// Makes `<base>/domain-wbs-plugins/<id>.mxl-flow` (and the domain) and maps it.
-    pub fn create(base: &Path, specification: &FlowSpec) -> io::Result<Writer> {
+    pub fn create(base: &Path, specification: &FlowSpecification) -> io::Result<Writer> {
         let channel_count = specification.channels.max(1);
         let ring_length =
-            if specification.ring_len > 0 { specification.ring_len } else { RING_SECONDS * specification.rate.max(1) as usize };
+            if specification.ring_length > 0 { specification.ring_length } else { RING_SECONDS * specification.rate.max(1) as usize };
         // Refused before anything is made on disk.
         let ring_size = ring_bytes(channel_count, ring_length)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the ring is too large"))?;
@@ -157,7 +157,7 @@ impl Writer {
             directory,
             channels: channel_count,
             ring_length,
-            head: media_index(tai_ns(), rate),
+            head: media_index(tai_nanoseconds(), rate),
             header,
             ring,
             _lock: lock,
@@ -181,7 +181,7 @@ impl Writer {
     }
 
     /// The flow's folder (the name stays short: the OBS (Open Broadcaster Software) plugin and the bridge call it).
-    pub fn dir(&self) -> &Path {
+    pub fn directory(&self) -> &Path {
         &self.directory
     }
 
@@ -190,7 +190,7 @@ impl Writer {
     }
 
     /// Frames in the ring (the name stays short: callers in other repositories use it).
-    pub fn ring_len(&self) -> usize {
+    pub fn ring_length(&self) -> usize {
         self.ring_length
     }
 
@@ -209,7 +209,7 @@ impl Writer {
         let frame_count = frame_count.min(self.ring_length);
         if self.clock_locked {
             // these frames end now: they belong just behind the clock's index
-            let wanted_head = media_index(tai_ns(), self.rate).saturating_sub(frame_count as u64);
+            let wanted_head = media_index(tai_nanoseconds(), self.rate).saturating_sub(frame_count as u64);
             if self.head.abs_diff(wanted_head) as f64 > CLOCK_SLIP_MAXIMUM_SECONDS * self.rate as f64 {
                 self.head = wanted_head;
             }
@@ -228,7 +228,7 @@ impl Writer {
         // the samples first, then the head that makes them visible
         fence(Ordering::Release);
         unsafe {
-            std::ptr::write_volatile(self.header.as_mut_ptr().add(0xD8) as *mut [u8; 8], tai_ns().to_le_bytes());
+            std::ptr::write_volatile(self.header.as_mut_ptr().add(0xD8) as *mut [u8; 8], tai_nanoseconds().to_le_bytes());
             std::ptr::write_volatile(self.header.as_mut_ptr().add(HEAD_INDEX_AT) as *mut [u8; 8], self.head.to_le_bytes());
         }
     }

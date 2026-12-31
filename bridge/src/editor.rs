@@ -58,7 +58,7 @@ fn draw(ui: &mut egui::Ui, face: &Face, setter: &ParamSetter, parameters: &Bridg
 
     // The RETURN flow picker: every flow the bridge's thread found, by domain and label
     face.text(ui.painter(), 215.0, mid, "FROM", 9.0, ink::TINY);
-    let area = egui::Rect::from_two_pos(face.p(205.0, 14.0), face.p(175.0, face.width - 14.0));
+    let area = egui::Rect::from_two_pos(face.screen_point(205.0, 14.0), face.screen_point(175.0, face.width - 14.0));
     let want = parameters.return_flow.read().map(|text| text.clone()).unwrap_or_default();
     let flows = shared.flows.lock().map(|list| list.clone()).unwrap_or_default();
     let current = flows
@@ -69,7 +69,7 @@ fn draw(ui: &mut egui::Ui, face: &Face, setter: &ParamSetter, parameters: &Bridg
     ui.allocate_new_ui(egui::UiBuilder::new().max_rect(area), |ui| {
         egui::ComboBox::from_id_salt("wbs-mxl-return")
             .width(area.width())
-            .selected_text(RichText::new(current).size(face.s(9.0)))
+            .selected_text(RichText::new(current).size(face.screen_length(9.0)))
             .show_ui(ui, |ui| {
                 if flows.is_empty() {
                     ui.label("no MXL flows (is the Audio Tap running?)");

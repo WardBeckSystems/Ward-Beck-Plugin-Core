@@ -50,9 +50,9 @@ impl Plugin {
 impl Wiring for Plugin {
     fn bind(&self, key: &str) -> Option<Bind> {
         match key {
-            "level" => Some(Bind::param(&self.level)),
-            "steps" => Some(Bind::param(&self.steps)),
-            "insert" => Some(Bind::param(&self.insert)),
+            "level" => Some(Bind::parameter(&self.level)),
+            "steps" => Some(Bind::parameter(&self.steps)),
+            "insert" => Some(Bind::parameter(&self.insert)),
             "mode" => Some(Bind::radio(&[&self.first, &self.second])),
             "own" => Some(Bind::Local(0.0)),
             _ => None,

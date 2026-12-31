@@ -35,7 +35,7 @@ fn level(value: f32) -> FloatParam {
 #[test]
 fn dial_drags_between_one_begin_and_one_end() {
     let (host, parameter) = (RecordingHost::default(), level(0.5));
-    let centre = face().p(DIAL.0, DIAL.1);
+    let centre = face().screen_point(DIAL.0, DIAL.1);
     with_screen(|ui| draw_dial(ui, &host, &parameter), |screen| {
         screen.press(centre);
         assert_eq!(host.take(), vec![], "a press alone turns nothing");
@@ -55,7 +55,7 @@ fn dial_drags_between_one_begin_and_one_end() {
 #[test]
 fn dial_scrolls_one_position_and_double_click_restores() {
     let (host, smooth) = (RecordingHost::default(), level(0.5));
-    let centre = face().p(DIAL.0, DIAL.1);
+    let centre = face().screen_point(DIAL.0, DIAL.1);
     with_screen(|ui| draw_dial(ui, &host, &smooth), |screen| {
         screen.scroll(centre, 10.0);
         assert_eq!(host.take(), whole_write(smooth.as_ptr(), 0.51), "a pot moves a hundredth");
@@ -81,7 +81,7 @@ fn dial_paints_its_scale_and_turns_with_its_value() {
     // three ticks: at both ends of the travel and, straight up, in its middle
     let ticks = segments(&middle, ink::TICK);
     assert_eq!(ticks.len(), 3);
-    let centre = face().p(DIAL.0, DIAL.1);
+    let centre = face().screen_point(DIAL.0, DIAL.1);
     assert!((ticks[1][0] - (centre - Vec2::new(0.0, 32.0))).length() < 1e-3, "{ticks:?}");
     assert_eq!(middle, painted(0.5));
     assert_ne!(middle, painted(0.8));
@@ -97,13 +97,13 @@ fn keys_and_lever_write_what_they_switch() {
         face().lever(ui, &setter, &fast, LEVER.0, LEVER.1);
     };
     with_screen(draw, |screen| {
-        screen.click(face().p(KEYS[1], 80.0));
+        screen.click(face().screen_point(KEYS[1], 80.0));
         let expected = [whole_write(second.as_ptr(), 1.0), whole_write(first.as_ptr(), 0.0)].concat();
         assert_eq!(host.take(), expected, "the one pressed goes in, the other comes out");
         // the one that is in is put out by its own click, then in again: one of the set is always in
-        screen.click(face().p(KEYS[0], 80.0));
+        screen.click(face().screen_point(KEYS[0], 80.0));
         assert_eq!(host.take(), [whole_write(first.as_ptr(), 0.0), whole_write(first.as_ptr(), 1.0)].concat());
-        screen.click(face().p(LEVER.0, LEVER.1));
+        screen.click(face().screen_point(LEVER.0, LEVER.1));
         assert_eq!(host.take(), whole_write(fast.as_ptr(), 1.0));
     });
 }

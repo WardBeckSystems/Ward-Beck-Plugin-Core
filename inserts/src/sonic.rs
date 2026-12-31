@@ -13,7 +13,7 @@
 //! IN out: straight through. Meters: `heat` (decibels relative to full scale of the distortion mixed in), `on` (the HEAT lamp: IN and `heat` over HEAT_LIT, the plugin's
 //! panel lights it by the same rule, `Sonic::heat_lit`).
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 /// decibels relative to full scale of the distortion mixed in over which the HEAT lamp lights
@@ -45,7 +45,7 @@ impl Sonic {
     pub fn heat_lit(insert: bool, heat: f32) -> bool { insert && heat > HEAT_LIT }
 }
 
-impl Dsp for Sonic {
+impl InsertProcessor for Sonic {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate == 0 || channels.is_empty() { return; }
         let channel_count = channels.len();

@@ -8,7 +8,7 @@
 //! Usage: cargo run --release -p wbs-inserts --example profile
 
 use std::time::{Duration, Instant};
-use wbs_inserts::{Insert, MODULES};
+use wbs_inserts::{InsertSlot, MODULES};
 
 const SAMPLE_RATE: u32 = 48_000;
 const FRAMES: usize = 256;
@@ -26,7 +26,7 @@ fn main() {
     let mut results: Vec<(f64, f64, &str)> = MODULES
         .iter()
         .map(|definition| {
-            let mut insert = Insert::new(definition.id).expect("a module of MODULES");
+            let mut insert = InsertSlot::new(definition.id).expect("a module of MODULES");
             let (mut left, mut right) = (vec![0.0f32; FRAMES], vec![0.0f32; FRAMES]);
             let (mut total, mut longest) = (Duration::ZERO, Duration::ZERO);
             for block in 0..BLOCKS {

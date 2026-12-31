@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The module DSPs for the browser: a plain C ABI (Application Binary Interface) over [`wbs_inserts::Chains`], no bindings generator.
+//! The module DSPs for the browser: a plain C ABI (Application Binary Interface) over [`wbs_inserts::InsertChains`], no bindings generator.
 //!
 //! ```text
 //! wbs_alloc(length) -> pointer                 room for a command (UTF-8 JSON (JavaScript Object Notation)) in the module's memory
@@ -17,12 +17,12 @@
 
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use wbs_inserts::Chains;
+use wbs_inserts::InsertChains;
 
 pub const BLOCK: usize = 128;
 
 struct State {
-    chains: Chains,
+    chains: InsertChains,
     io: [f32; BLOCK * 2],
     reply: Vec<u8>,
     inbox: Vec<u8>,
@@ -30,7 +30,7 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
-        chains: Chains::new(&["0", "1", "2", "3", "4", "5", "6", "7", "8"]),
+        chains: InsertChains::new(&["0", "1", "2", "3", "4", "5", "6", "7", "8"]),
         io: [0.0; BLOCK * 2],
         reply: Vec::new(),
         inbox: Vec::new(),
@@ -49,7 +49,7 @@ pub fn command(text: &str) -> Value {
             return state.chains.meters();
         }
         if let Some(id) = request.get("defaults").and_then(Value::as_str) {
-            return wbs_inserts::Insert::new(id).map(|insert| insert.dsp.settings()).unwrap_or_else(|| json!({"error": format!("no module '{id}'")}));
+            return wbs_inserts::InsertSlot::new(id).map(|insert| insert.dsp.settings()).unwrap_or_else(|| json!({"error": format!("no module '{id}'")}));
         }
         if request.contains_key("save") {
             return state.chains.save();

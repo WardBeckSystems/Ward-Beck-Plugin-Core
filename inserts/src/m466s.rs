@@ -23,7 +23,7 @@
 //! Meters: `red_db` (how much it is taking away, the energy-weighted mean), `nr_led` (more than 3 decibels), `led6`,
 //! `led12`, `noise_dbfs` (the profile's level), `learning`.
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use rustfft::{num_complex::Complex, FftPlanner};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
@@ -328,7 +328,7 @@ impl Default for Insert {
     }
 }
 
-impl Dsp for Insert {
+impl InsertProcessor for Insert {
     rate_and_process!();
 
     fn settings(&self) -> Value {

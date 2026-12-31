@@ -19,20 +19,20 @@ pub enum Layout {
     TapRing,
 }
 
-/// A flow found under the MXL root (the field names `dir` and `ring_len` stay: other repositories read them).
+/// A flow found under the MXL root.
 #[derive(Clone, Debug, PartialEq)]
-pub struct FlowInfo {
+pub struct FlowInformation {
     pub id: String,
     pub label: String,
     pub domain: String,
-    pub dir: PathBuf,
+    pub directory: PathBuf,
     pub layout: Layout,
     pub channels: usize,
     pub rate: u32,
-    pub ring_len: usize,
+    pub ring_length: usize,
 }
 
-impl FlowInfo {
+impl FlowInformation {
     /// "Domain · label", for a picker.
     pub fn name(&self) -> String {
         if self.domain.is_empty() {
@@ -49,7 +49,7 @@ fn number_or_numerator(value: Option<&Value>) -> Option<u64> {
 }
 
 /// The flow in `directory`, if it is one (a `flow_def.json` and one of the two layouts).
-pub fn flow_at(directory: &Path, domain: &str) -> Option<FlowInfo> {
+pub fn flow_at(directory: &Path, domain: &str) -> Option<FlowInformation> {
     let flow_definition = read_json(&directory.join("flow_def.json"))?;
     let folder = directory.file_name()?.to_string_lossy().into_owned();
     let id = ["id", "flow_id"]
@@ -85,22 +85,22 @@ pub fn flow_at(directory: &Path, domain: &str) -> Option<FlowInfo> {
     if channels == 0 || ring_length == 0 || rate == 0 || ring_bytes(channels, ring_length).is_none() {
         return None;
     }
-    Some(FlowInfo {
+    Some(FlowInformation {
         id,
         label,
         domain: domain.to_string(),
-        dir: directory.to_path_buf(),
+        directory: directory.to_path_buf(),
         layout,
         channels,
         rate,
-        ring_len: ring_length,
+        ring_length,
     })
 }
 
 /// Every flow under `base`, domain by domain (nested domains too, as the Tap walks them). A flow published in
 /// several domains (the Tap cross-publishes its Test Signals) is listed once, from the least nested domain.
-pub fn list_flows(base: &Path) -> Vec<FlowInfo> {
-    let mut out: Vec<FlowInfo> = Vec::new();
+pub fn list_flows(base: &Path) -> Vec<FlowInformation> {
+    let mut out: Vec<FlowInformation> = Vec::new();
     // Another user's folder could offer anything, and links to anywhere: nothing in it is listed.
     if !is_private_folder(base) {
         return out;
@@ -144,13 +144,13 @@ pub fn list_flows(base: &Path) -> Vec<FlowInfo> {
 }
 
 /// The flow `key` names: its universally unique identifier, its folder name or its label.
-pub fn find_flow(base: &Path, key: &str) -> Option<FlowInfo> {
+pub fn find_flow(base: &Path, key: &str) -> Option<FlowInformation> {
     let flows = list_flows(base);
     flows
         .iter()
         .find(|flow| flow.id == key)
         .or_else(|| {
-            flows.iter().find(|flow| flow.dir.file_name().map(|folder_name| folder_name.to_string_lossy() == key).unwrap_or(false))
+            flows.iter().find(|flow| flow.directory.file_name().map(|folder_name| folder_name.to_string_lossy() == key).unwrap_or(false))
         })
         .or_else(|| flows.iter().find(|flow| flow.label == key))
         .cloned()

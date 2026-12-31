@@ -20,7 +20,7 @@
 
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
-use wbs_inserts::{Insert, MODULES};
+use wbs_inserts::{InsertSlot, MODULES};
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
@@ -96,7 +96,7 @@ fn round_to_3_places(value: f64) -> f64 {
 
 /// Run `input` (planar, 2 channels) through a fresh insert of `id` with `settings`, in host-sized blocks.
 fn run(id: &str, settings: &Value, input: &[Vec<f32>; 2]) -> [Vec<f32>; 2] {
-    let mut insert = Insert::new(id).expect("module");
+    let mut insert = InsertSlot::new(id).expect("module");
     if let Some(object) = settings.as_object() {
         if !object.is_empty() {
             insert.dsp.set(object).unwrap_or_else(|error| panic!("{id}: the working setting {settings} is refused: {error}"));
