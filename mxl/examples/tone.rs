@@ -3,16 +3,16 @@
 //! time, so the Audio Tap / XTM (Ward-Beck XTM console) can be checked against it.
 //!     cargo run -p wbs-mxl --example tone -- [seconds] [label]
 use std::time::{Duration, Instant};
-use wbs_mxl::{FlowSpec, Writer};
+use wbs_mxl::{FlowSpecification, Writer};
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
     let seconds: f64 = arguments.get(1).and_then(|text| text.parse().ok()).unwrap_or(10.0);
     let label = arguments.get(2).cloned().unwrap_or_else(|| "WBS MXL Bridge tone".into());
     let id = wbs_mxl::new_uuid();
-    let flow_specification = FlowSpec { id: id.clone(), label, description: "wbs-mxl example: 997 Hz at -12 dBFS".into(), channels: 2, rate: 48000, ring_len: 0, quantum: 480 };
-    let mut writer = Writer::create(&wbs_mxl::shm_base(), &flow_specification).expect("make the flow");
-    println!("{id}\n{}", writer.dir().display());
+    let flow_specification = FlowSpecification { id: id.clone(), label, description: "wbs-mxl example: 997 Hz at -12 dBFS".into(), channels: 2, rate: 48000, ring_length: 0, quantum: 480 };
+    let mut writer = Writer::create(&wbs_mxl::shared_memory_base(), &flow_specification).expect("make the flow");
+    println!("{id}\n{}", writer.directory().display());
     let amplitude = 10f32.powf(-12.0 / 20.0);
     let (mut left, mut right) = (vec![0f32; 480], vec![0f32; 480]);
     let start = Instant::now();

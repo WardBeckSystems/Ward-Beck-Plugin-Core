@@ -23,7 +23,7 @@
 //! | `surround` | each block of six in the order L R C LFE (Low Frequency Effects) Ls Rs: the five mains together, the LFE on its own. Channels left over link together. |
 
 use crate::truepeak::{TruePeakLimiter, CEILING_DECIBELS_TRUE_PEAK, LOOKAHEAD_MILLISECONDS, RELEASE_MILLISECONDS};
-use crate::{Dsp, MOST_CHANNELS};
+use crate::{InsertProcessor, MOST_CHANNELS};
 use serde_json::{json, Map, Value};
 use wbs_crossover::M418;
 
@@ -245,7 +245,7 @@ impl MultibandLimiter {
     }
 }
 
-impl Dsp for MultibandLimiter {
+impl InsertProcessor for MultibandLimiter {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate == 0 || channels.is_empty() {
             return;

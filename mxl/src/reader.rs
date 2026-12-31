@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! Reader: plays an MXL (Media eXchange Layer) flow into a plugin, a fixed latency behind its writer.
 
-use crate::{ring_bytes, FlowInfo, Layout, HEAD_INDEX_AT};
+use crate::{ring_bytes, FlowInformation, Layout, HEAD_INDEX_AT};
 use memmap2::{Mmap, MmapOptions};
 use std::fs::File;
 use std::io;
@@ -23,7 +23,7 @@ pub enum ReadState {
 /// ([`Reader::open`]); [`Reader::read`] is real-time safe.
 pub struct Reader {
     /// The flow being read (the name stays short: the bridge and the examples read it).
-    pub info: FlowInfo,
+    pub information: FlowInformation,
     header: Mmap,
     ring: Mmap,
     /// Read position in the ring (frames, fractional).
@@ -41,15 +41,15 @@ pub struct Reader {
 pub const DEFAULT_LATENCY: usize = 2048;
 
 impl Reader {
-    pub fn open(flow: &FlowInfo) -> io::Result<Reader> {
+    pub fn open(flow: &FlowInformation) -> io::Result<Reader> {
         let (header_name, ring_name) = match flow.layout {
             Layout::Continuous => ("data", "channels"),
             Layout::TapRing => ("ring.header", "ring.data"),
         };
-        let header_file = File::open(flow.dir.join(header_name))?;
-        let ring_file = File::open(flow.dir.join(ring_name))?;
-        // `FlowInfo`'s fields are public: it need not have come from `flow_at`.
-        let needed_size = ring_bytes(flow.channels, flow.ring_len)
+        let header_file = File::open(flow.directory.join(header_name))?;
+        let ring_file = File::open(flow.directory.join(ring_name))?;
+        // `FlowInformation`'s fields are public: it need not have come from `flow_at`.
+        let needed_size = ring_bytes(flow.channels, flow.ring_length)
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "the ring is too large"))?;
         if (ring_file.metadata()?.len() as usize) < needed_size {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "the ring is shorter than its header says"));
@@ -60,9 +60,9 @@ impl Reader {
         };
         let header = unsafe { MmapOptions::new().len(header_length).map(&header_file)? };
         let ring = unsafe { MmapOptions::new().len(needed_size).map(&ring_file)? };
-        let latency = DEFAULT_LATENCY.min(flow.ring_len / 4) as f64;
+        let latency = DEFAULT_LATENCY.min(flow.ring_length / 4) as f64;
         Ok(Reader {
-            info: flow.clone(),
+            information: flow.clone(),
             header,
             ring,
             cursor: 0.0,
@@ -77,7 +77,7 @@ impl Reader {
     /// Frames behind the writer (flow frames): at least 64 and at most half the ring, which is less than 64 in a ring
     /// of under 128 frames.
     pub fn set_latency(&mut self, frames: usize) {
-        let most = self.info.ring_len / 2;
+        let most = self.information.ring_length / 2;
         self.latency = frames.clamp(most.min(64), most) as f64;
         self.locked = false;
     }
@@ -89,7 +89,7 @@ impl Reader {
     /// The writer's head as a ring position (and, for the continuous layout, the absolute index).
     pub fn head(&self) -> u64 {
         let raw = unsafe {
-            match self.info.layout {
+            match self.information.layout {
                 Layout::Continuous => u64::from_le_bytes(std::ptr::read_volatile(self.header.as_ptr().add(HEAD_INDEX_AT) as *const [u8; 8])),
                 Layout::TapRing => u32::from_le_bytes(std::ptr::read_volatile(self.header.as_ptr().add(8) as *const [u8; 4])) as u64,
             }
@@ -100,7 +100,7 @@ impl Reader {
 
     /// Is the flow still there (its writer has not removed it)?
     pub fn present(&self) -> bool {
-        self.info.dir.join("flow_def.json").is_file()
+        self.information.directory.join("flow_def.json").is_file()
     }
 
     pub fn state(&self) -> ReadState {
@@ -112,7 +112,7 @@ impl Reader {
     }
 
     fn sample(&self, channel: usize, frame: usize) -> f32 {
-        let offset = (channel * self.info.ring_len + frame) * 4;
+        let offset = (channel * self.information.ring_length + frame) * 4;
         f32::from_le_bytes([self.ring[offset], self.ring[offset + 1], self.ring[offset + 2], self.ring[offset + 3]])
     }
 
@@ -123,9 +123,9 @@ impl Reader {
         if frame_count == 0 {
             return;
         }
-        let ring_length = self.info.ring_len as f64;
+        let ring_length = self.information.ring_length as f64;
         let head_absolute = self.head();
-        let head = (head_absolute % self.info.ring_len as u64) as f64;
+        let head = (head_absolute % self.information.ring_length as u64) as f64;
         // a writer that has not moved for a fifth of a second has stopped: play silence, find it again after
         if head_absolute == self.last_head {
             self.still_for += frame_count;
@@ -138,7 +138,7 @@ impl Reader {
             out.iter_mut().for_each(|channel| channel.iter_mut().for_each(|sample| *sample = 0.0));
             return;
         }
-        let step = self.info.rate as f64 / host_rate.max(1.0) as f64;
+        let step = self.information.rate as f64 / host_rate.max(1.0) as f64;
         let distance = (head - self.cursor).rem_euclid(ring_length);
         let needed_frames = frame_count as f64 * step;
         if !self.locked || distance < needed_frames + 2.0 || distance > self.latency + needed_frames * 4.0 + 4096.0 {
@@ -150,15 +150,15 @@ impl Reader {
             self.trim = 1.0 + ((distance - self.latency) / self.latency * 0.002).clamp(-0.001, 0.001);
         }
         let step = step * self.trim;
-        let flow_channels = self.info.channels;
+        let flow_channels = self.information.channels;
         for (output_index, output_channel) in out.iter_mut().enumerate() {
             let flow_channel = output_index.min(flow_channels - 1);
             let mut position = self.cursor;
             for sample in output_channel.iter_mut().take(frame_count) {
                 let whole_position = position.floor();
                 let fraction = (position - whole_position) as f32;
-                let earlier_frame = whole_position as usize % self.info.ring_len;
-                let later_frame = (earlier_frame + 1) % self.info.ring_len;
+                let earlier_frame = whole_position as usize % self.information.ring_length;
+                let later_frame = (earlier_frame + 1) % self.information.ring_length;
                 *sample = self.sample(flow_channel, earlier_frame) * (1.0 - fraction) + self.sample(flow_channel, later_frame) * fraction;
                 position += step;
             }

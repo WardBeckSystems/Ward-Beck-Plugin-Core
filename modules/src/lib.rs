@@ -10,9 +10,9 @@
 //! | WBS M466X Multiband Limiter | 3 to 5 bands, one link group per pair or surround set | wbs-inserts multiband.rs |
 //! | WBS M467E Expander, M466R RMS (Root Mean Square) Limiter, M406L Leveler | dynamics | their repositories |
 //!
-//! Each plugin is the insert the racks of the XTM (Ward-Beck XTM console) and the Audio Tap run (`wbs_inserts::Insert::new(id)`), so a plugin
+//! Each plugin is the insert the racks of the XTM (Ward-Beck XTM console) and the Audio Tap run (`wbs_inserts::InsertSlot::new(id)`), so a plugin
 //! sounds as the rack does. Its parameters come from the module's settings (specifications.rs): a change of a parameter is
-//! handed to the DSP as the JSON (JavaScript Object Notation) setting the racks send (`Dsp::set`), only when it changed. Its face is the XTM's
+//! handed to the DSP as the JSON (JavaScript Object Notation) setting the racks send (`InsertProcessor::set`), only when it changed. Its face is the XTM's
 //! (faces/<ID>.json, written by the XTM's `tools/plugin-faces.mjs --core`), drawn by wbs-panel.
 //!
 //! - The M466C and M466L take a KEY (a sidechain input): with KEY on, their detector hears it.
@@ -28,7 +28,7 @@ use serde_json::{json, Map};
 use specifications::{Kind, Specification};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, OnceLock};
-use wbs_inserts::{Dsp, Insert};
+use wbs_inserts::{InsertProcessor, InsertSlot};
 use wbs_panel::nih_plug_egui::EguiState;
 
 /// The modules of the bundle.
@@ -143,7 +143,7 @@ pub struct Meters {
 impl Meters {
     /// Writes each meter that `dsp` gives now; one that it gave before and not now reads nothing. Gives the module's
     /// latency in samples (0 when it names none). Only the audio thread writes.
-    pub fn publish(&self, dsp: &dyn Dsp) -> u32 {
+    pub fn publish(&self, dsp: &dyn InsertProcessor) -> u32 {
         let (mut written, mut latency) = (0u32, 0u32);
         dsp.read_meters(&mut |name, value| {
             if name == "latency" || name == "latency_samples" {
@@ -190,7 +190,7 @@ impl Shared {
 pub struct Core {
     pub params: Arc<ModuleParameters>,
     pub shared: Arc<Shared>,
-    insert: Insert,
+    insert: InsertSlot,
     /// each parameter's value as last handed to the DSP (NaN: never)
     last: Vec<f32>,
     rate: u32,
@@ -208,7 +208,7 @@ impl Core {
         Core {
             params,
             shared: Arc::new(Shared::default()),
-            insert: Insert::new(id).unwrap_or_else(|| panic!("wbs-inserts has no {id}")),
+            insert: InsertSlot::new(id).unwrap_or_else(|| panic!("wbs-inserts has no {id}")),
             last: vec![f32::NAN; parameter_count],
             rate: 48000,
             to_meters: 0,
@@ -386,21 +386,19 @@ macro_rules! module_plugin {
     };
 }
 
-use ClapFeature as C;
-use Vst3SubCategory as V;
-module_plugin!(M466C, "M466C", "m466c", "Compressor", true, KEYED_LAYOUTS, "Ward-Beck M466C: the M466's compression circuit alone", [C::Compressor], [V::Dynamics]);
-module_plugin!(M466L, "M466L", "m466l", "Limiter", true, KEYED_LAYOUTS, "Ward-Beck M466L: the M466's limiter alone, with TRUE PEAK", [C::Limiter], [V::Dynamics]);
-module_plugin!(M466D, "M466D", "m466d", "De-esser", false, LAYOUTS, "Ward-Beck M466D: the M466's de-esser alone", [C::Deesser], [V::Dynamics]);
-module_plugin!(M466S, "M466S", "m466s", "Noise Reduction", false, LAYOUTS, "Ward-Beck M466S: spectral noise reduction", [C::Restoration], [V::Restoration]);
-module_plugin!(M464V, "M464V", "m464v", "Variable Filter", false, LAYOUTS, "Ward-Beck M464V: any corner, any slope, five responses", [C::Filter], [V::Filter]);
-module_plugin!(M462P, "M462P", "m462p", "Parametric Equalizer", false, LAYOUTS, "Ward-Beck M462P: 32-band parametric equalizer", [C::Equalizer], [V::Eq]);
-module_plugin!(M402G, "M402G", "m402g", "Graphic Equalizer", false, LAYOUTS, "Ward-Beck M402G: 31-band graphic equalizer", [C::Equalizer], [V::Eq]);
-module_plugin!(M404F, "M404F", "m404f", "FIR Filter", false, LAYOUTS, "Ward-Beck M404F: linear-phase FIR filter", [C::Filter], [V::Filter]);
-module_plugin!(M467E, "M467E", "m467e", "Expander", false, LAYOUTS, "Ward-Beck M467E: downward expander", [C::Expander], [V::Dynamics]);
-module_plugin!(M466R, "M466R", "m466r", "RMS Limiter", false, LAYOUTS, "Ward-Beck M466R: slow RMS limiter for loudspeakers", [C::Limiter], [V::Dynamics]);
-module_plugin!(M406L, "M406L", "m406l", "Leveler", false, LAYOUTS, "Ward-Beck M406L: slow leveler to a loudness target", [C::Utility], [V::Dynamics]);
+module_plugin!(M466C, "M466C", "m466c", "Compressor", true, KEYED_LAYOUTS, "Ward-Beck M466C: the M466's compression circuit alone", [ClapFeature::Compressor], [Vst3SubCategory::Dynamics]);
+module_plugin!(M466L, "M466L", "m466l", "Limiter", true, KEYED_LAYOUTS, "Ward-Beck M466L: the M466's limiter alone, with TRUE PEAK", [ClapFeature::Limiter], [Vst3SubCategory::Dynamics]);
+module_plugin!(M466D, "M466D", "m466d", "De-esser", false, LAYOUTS, "Ward-Beck M466D: the M466's de-esser alone", [ClapFeature::Deesser], [Vst3SubCategory::Dynamics]);
+module_plugin!(M466S, "M466S", "m466s", "Noise Reduction", false, LAYOUTS, "Ward-Beck M466S: spectral noise reduction", [ClapFeature::Restoration], [Vst3SubCategory::Restoration]);
+module_plugin!(M464V, "M464V", "m464v", "Variable Filter", false, LAYOUTS, "Ward-Beck M464V: any corner, any slope, five responses", [ClapFeature::Filter], [Vst3SubCategory::Filter]);
+module_plugin!(M462P, "M462P", "m462p", "Parametric Equalizer", false, LAYOUTS, "Ward-Beck M462P: 32-band parametric equalizer", [ClapFeature::Equalizer], [Vst3SubCategory::Eq]);
+module_plugin!(M402G, "M402G", "m402g", "Graphic Equalizer", false, LAYOUTS, "Ward-Beck M402G: 31-band graphic equalizer", [ClapFeature::Equalizer], [Vst3SubCategory::Eq]);
+module_plugin!(M404F, "M404F", "m404f", "FIR Filter", false, LAYOUTS, "Ward-Beck M404F: linear-phase FIR filter", [ClapFeature::Filter], [Vst3SubCategory::Filter]);
+module_plugin!(M467E, "M467E", "m467e", "Expander", false, LAYOUTS, "Ward-Beck M467E: downward expander", [ClapFeature::Expander], [Vst3SubCategory::Dynamics]);
+module_plugin!(M466R, "M466R", "m466r", "RMS Limiter", false, LAYOUTS, "Ward-Beck M466R: slow RMS limiter for loudspeakers", [ClapFeature::Limiter], [Vst3SubCategory::Dynamics]);
+module_plugin!(M406L, "M406L", "m406l", "Leveler", false, LAYOUTS, "Ward-Beck M406L: slow leveler to a loudness target", [ClapFeature::Utility], [Vst3SubCategory::Dynamics]);
 
-module_plugin!(M466X, "M466X", "m466x", "Multiband Limiter", false, SURROUND_LAYOUTS, "Ward-Beck M466X: 3 to 5 band limiter with a true-peak ceiling", [C::Limiter, C::Surround], [V::Dynamics, V::Surround]);
+module_plugin!(M466X, "M466X", "m466x", "Multiband Limiter", false, SURROUND_LAYOUTS, "Ward-Beck M466X: 3 to 5 band limiter with a true-peak ceiling", [ClapFeature::Limiter, ClapFeature::Surround], [Vst3SubCategory::Dynamics, Vst3SubCategory::Surround]);
 
 nih_export_clap!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L, M466X);
 nih_export_vst3!(M466C, M466L, M466D, M466S, M464V, M462P, M402G, M404F, M467E, M466R, M406L, M466X);

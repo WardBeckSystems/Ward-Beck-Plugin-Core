@@ -34,9 +34,9 @@ mod writer;
 #[cfg(test)]
 mod tests;
 
-pub use discovery::{find_flow, flow_at, list_flows, FlowInfo, Layout};
+pub use discovery::{find_flow, flow_at, list_flows, FlowInformation, Layout};
 pub use reader::{ReadState, Reader, DEFAULT_LATENCY};
-pub use writer::{data_header, media_index, relabel, FlowSpec, Track, Writer, TRACK_FILE};
+pub use writer::{data_header, media_index, relabel, FlowSpecification, Track, Writer, TRACK_FILE};
 
 /// Size of a continuous flow's `data` header.
 pub const DATA_HEADER_LENGTH: usize = 2064;
@@ -56,7 +56,7 @@ pub const RING_SECONDS: usize = 10;
 ///
 /// Every user of a machine may make `/dev/shm/mxl` first, and fill it with symbolic links. So the folder is used
 /// only when it is private ([`is_private_folder`]); else this user has its own, `mxl-<user number>` beside it.
-pub fn shm_base() -> PathBuf {
+pub fn shared_memory_base() -> PathBuf {
     if let Ok(overridden_base) = std::env::var("WBS_SHM_BASE") {
         return PathBuf::from(overridden_base);
     }
@@ -142,7 +142,7 @@ fn write_file(path: &Path, contents: &[u8]) -> io::Result<()> {
 
 /// Nanoseconds on the TAI (International Atomic Time) scale (UTC (Coordinated Universal Time) + 37 seconds), as
 /// MXL stamps time.
-pub fn tai_ns() -> u64 {
+pub fn tai_nanoseconds() -> u64 {
     let utc = SystemTime::now().duration_since(UNIX_EPOCH).map(|since_epoch| since_epoch.as_nanos() as u64).unwrap_or(0);
     utc + 37_000_000_000
 }
@@ -153,7 +153,7 @@ pub fn new_uuid() -> String {
     use std::hash::{BuildHasher, Hasher};
     let word = |salt: u64| {
         let mut hasher = RandomState::new().build_hasher();
-        hasher.write_u64(salt ^ tai_ns());
+        hasher.write_u64(salt ^ tai_nanoseconds());
         hasher.write_u32(std::process::id());
         hasher.finish()
     };

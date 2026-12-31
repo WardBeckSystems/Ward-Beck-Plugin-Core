@@ -3,7 +3,7 @@
 //! no module repository imports another: shared code is Plugin-Core's).
 //!
 //! - [`biquad`]: second-order sections in f64, their response, a cascade over planar audio that never allocates
-//! - [`proto`]: the analogue prototypes (Butterworth and Linkwitz-Riley to order 16, Bessel to 8) and their sections
+//! - [`prototype`]: the analogue prototypes (Butterworth and Linkwitz-Riley to order 16, Bessel to 8) and their sections
 //! - [`matched`]: sections whose magnitude is the prototype's up to Nyquist (no bilinear cramping)
 //! - [`rbj`]: bell, shelves, notch and band pass (the M462 family's sections)
 //! - [`THIRD_OCTAVES`]: the 31 ISO (International Organization for Standardization) third-octave centres
@@ -13,7 +13,7 @@
 
 pub mod biquad;
 pub mod matched;
-pub mod proto;
+pub mod prototype;
 pub mod rbj;
 
 /// The 31 ISO third-octave centres, 20 hertz … 20 kilohertz. Why: the points of the known-answer tests and the graphic

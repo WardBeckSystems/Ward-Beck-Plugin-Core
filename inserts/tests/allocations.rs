@@ -5,7 +5,7 @@
 use serde_json::json;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use wbs_inserts::Insert;
+use wbs_inserts::InsertSlot;
 
 thread_local! {
     static ALLOCATIONS: Cell<usize> = const { Cell::new(0) };
@@ -37,7 +37,7 @@ fn a_settled_split_allocates_nothing() {
     let mut offenders = Vec::new();
     for id in ["M418", "M466C", "M466X"] {
         for preamp in [false, true] {
-            let mut insert = Insert::new(id).expect("listed");
+            let mut insert = InsertSlot::new(id).expect("listed");
             if preamp {
                 insert.dsp.set(json!({"pre_gain_db": 6.0, "pre_drive": 20.0, "out_db": -3.0}).as_object().unwrap()).unwrap();
             }

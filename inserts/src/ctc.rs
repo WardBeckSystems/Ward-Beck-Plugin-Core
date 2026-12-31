@@ -38,7 +38,7 @@
 //! `dist_listener`, `enabled_bin` / `enabled_st` (either on = IN), `accuracy` (undocumented there: carried, not used),
 //! `room` (the user's room), or all of them as one object under `xtc`.
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 use std::f32::consts::PI;
 
@@ -150,7 +150,7 @@ impl CrosstalkCanceller {
     }
 }
 
-impl Dsp for CrosstalkCanceller {
+impl InsertProcessor for CrosstalkCanceller {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate == 0 {
             return;

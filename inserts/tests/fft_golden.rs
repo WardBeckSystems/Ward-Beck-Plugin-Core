@@ -9,7 +9,7 @@
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use wbs_inserts::Insert;
+use wbs_inserts::InsertSlot;
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
@@ -85,7 +85,7 @@ fn settings(id: &str) -> Value {
 
 fn run(id: &str) -> [Vec<f32>; 2] {
     let (mut output, key) = inputs(id);
-    let mut insert = Insert::new(id).expect("module");
+    let mut insert = InsertSlot::new(id).expect("module");
     insert.dsp.set(settings(id).as_object().unwrap()).expect("settings");
     let mut start = 0;
     while start < FRAMES {

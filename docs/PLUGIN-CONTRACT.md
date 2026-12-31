@@ -10,9 +10,9 @@ The source is correct if this document is different.
 |---|---|
 | 2026-12-19 | `wbs_panel::CheckIn`: a plugin tells the local Audio Tap that it runs. |
 | 2026-12-19 | Public names are spelled in full (for example `ModuleDefinition`, `FaceDefinition`). Parameter identifiers, CLAP and VST3 identifiers and saved setting keys did not change. |
-| 2026-12-13 | `Dsp::ways` and `Dsp::split` for a module that splits its input. `Dsp::process_keyed` and `Dsp::keyed` for a KEY input. |
+| 2026-12-13 | `InsertProcessor::ways` and `InsertProcessor::split` for a module that splits its input. `InsertProcessor::process_keyed` and `InsertProcessor::keyed` for a KEY input. |
 
-## A module DSP: the `Dsp` trait (`inserts/src/lib.rs`)
+## A module DSP: the `InsertProcessor` trait (`inserts/src/lib.rs`)
 
 | Method | Contract |
 |---|---|
@@ -29,7 +29,7 @@ To add an insert, add one `ModuleDefinition { id, name, year, category, make }` 
 
 ## Commands to a chain of inserts
 
-`Chains::post` takes these commands. The browser (`web-dsp/`) and the Audio Tap (`/api/inserts`) use the same
+`InsertChains::post` takes these commands. The browser (`web-dsp/`) and the Audio Tap (`/api/inserts`) use the same
 commands.
 
 | Command | Result |
@@ -62,7 +62,7 @@ It uses its own thread, not the audio thread. See [HTTP-API.md](HTTP-API.md).
 
 ## MXL flows (`mxl/`)
 
-MXL (Media eXchange Layer) flows are in shared memory. `Writer::create(base, &FlowSpec)` makes a flow.
+MXL (Media eXchange Layer) flows are in shared memory. `Writer::create(base, &FlowSpecification)` makes a flow.
 `Writer::write` and `Reader::read` are safe on the audio thread. `list_flows` and `find_flow` find flows. Do not call
 them on the audio thread. The format is in [MXL-BRIDGE.md](MXL-BRIDGE.md).
 

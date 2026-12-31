@@ -22,7 +22,7 @@ pub enum Bind {
 }
 
 impl Bind {
-    pub fn param<Parameter: Param>(parameter: &Parameter) -> Self {
+    pub fn parameter<Parameter: Param>(parameter: &Parameter) -> Self {
         Bind::Param { parameter_pointer: parameter.as_ptr(), to: |value| value, from: |value| value }
     }
     /// a parameter whose plain value is not the face's setting (an index into the setting's values, and so on)

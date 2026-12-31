@@ -26,7 +26,7 @@
 //! All: the return mixed in at MIX (a send of 0 … 100 % wet, default 30 %) over the dry; IN the remote's lamp (out:
 //! straight through). Meters: `lamp` (in), `tail_dbfs` (the return's level), `ret_l` / `ret_r` (each side's, in VU).
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 struct Comb { buffer: Vec<f32>, position: usize, low_pass: f32, feedback: f32, damper: f32 }
@@ -133,7 +133,7 @@ impl Reverb {
     }
 }
 
-impl Dsp for Reverb {
+impl InsertProcessor for Reverb {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate == 0 { return; }
         if sample_rate != self.rate || self.tanks.len() != if self.mono { channels.len().min(1) } else { channels.len() } { self.rate = sample_rate; self.build(channels.len()); }

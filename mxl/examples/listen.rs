@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 fn main() {
     let arguments: Vec<String> = std::env::args().collect();
-    let base = wbs_mxl::shm_base();
+    let base = wbs_mxl::shared_memory_base();
     let Some(key) = arguments.get(1) else {
         for flow in wbs_mxl::list_flows(&base) {
             println!("{:?}  {}  {} ch {} Hz  {}", flow.layout, flow.name(), flow.channels, flow.rate, flow.id);

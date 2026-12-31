@@ -10,7 +10,7 @@
 //! Two ways to the same response, kept apart on purpose: [`poles`] (roots, for the sections) and [`lowpass_decibels`] (the
 //! closed forms and the Bessel polynomial itself, for the tests).
 
-use crate::biquad::Coef;
+use crate::biquad::Coefficients;
 use crate::matched;
 use std::f64::consts::PI;
 
@@ -204,37 +204,37 @@ pub fn sections_of(poles: &[Complex]) -> Vec<(f64, f64)> {
 
 /// Gives the bilinear constant for corner `corner_hertz` at `rate`: K = tan(π f / rate), the corner kept below 0.49 rate.
 /// Why: every section of one design shares it, so the whole design is prewarped at its corner.
-pub fn k_of(corner_hertz: f64, rate: f64) -> f64 {
+pub fn bilinear_constant_of(corner_hertz: f64, rate: f64) -> f64 {
     (PI * corner_hertz.clamp(1.0, rate * 0.49) / rate).tan()
 }
 
 /// Gives the digital section of prototype section (ω0, Q) (Q 0: a real pole at −ω0) as `kind`, with bilinear constant
-/// `bilinear_constant` (see [`k_of`]). Why: the bilinear transform s → (1/K)(z−1)/(z+1), written out per section.
-pub fn section(natural_frequency: f64, quality: f64, kind: Kind, bilinear_constant: f64) -> Coef {
+/// `bilinear_constant` (see [`bilinear_constant_of`]). Why: the bilinear transform s → (1/K)(z−1)/(z+1), written out per section.
+pub fn section(natural_frequency: f64, quality: f64, kind: Kind, bilinear_constant: f64) -> Coefficients {
     if quality == 0.0 {
         // a / (s + a); high pass s / (s + 1/a); all-pass (a − s) / (a + s)
         let pole = if kind == Kind::HighPass { 1.0 / natural_frequency } else { natural_frequency };
         let scaled = pole * bilinear_constant;
         return match kind {
-            Kind::LowPass => Coef::new(scaled, scaled, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
-            Kind::HighPass => Coef::new(1.0, -1.0, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
-            Kind::AllPass => Coef::new(scaled - 1.0, scaled + 1.0, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
+            Kind::LowPass => Coefficients::new(scaled, scaled, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
+            Kind::HighPass => Coefficients::new(1.0, -1.0, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
+            Kind::AllPass => Coefficients::new(scaled - 1.0, scaled + 1.0, 0.0, 1.0 + scaled, scaled - 1.0, 0.0),
         };
     }
     let frequency = if kind == Kind::HighPass { 1.0 / natural_frequency } else { natural_frequency };
     let scaled = frequency * bilinear_constant;
     let (a0, a1, a2) = (1.0 + scaled / quality + scaled * scaled, 2.0 * (scaled * scaled - 1.0), 1.0 - scaled / quality + scaled * scaled);
     match kind {
-        Kind::LowPass => Coef::new(scaled * scaled, 2.0 * scaled * scaled, scaled * scaled, a0, a1, a2),
-        Kind::HighPass => Coef::new(1.0, -2.0, 1.0, a0, a1, a2),
-        Kind::AllPass => Coef::new(a2, a1, a0, a0, a1, a2),
+        Kind::LowPass => Coefficients::new(scaled * scaled, 2.0 * scaled * scaled, scaled * scaled, a0, a1, a2),
+        Kind::HighPass => Coefficients::new(1.0, -2.0, 1.0, a0, a1, a2),
+        Kind::AllPass => Coefficients::new(a2, a1, a0, a0, a1, a2),
     }
 }
 
 /// Gives the sections of `family`, order `order`, as `kind` with its corner at `corner_hertz`. Why: the variable filter and the
 /// crossover's ways.
-pub fn design(family: Family, order: usize, kind: Kind, corner_hertz: f64, rate: f64) -> Vec<Coef> {
-    let bilinear_constant = k_of(corner_hertz, rate);
+pub fn design(family: Family, order: usize, kind: Kind, corner_hertz: f64, rate: f64) -> Vec<Coefficients> {
+    let bilinear_constant = bilinear_constant_of(corner_hertz, rate);
     sections_of(&poles(family, order)).into_iter().map(|(natural_frequency, quality)| section(natural_frequency, quality, kind, bilinear_constant)).collect()
 }
 
@@ -243,12 +243,12 @@ pub fn design(family: Family, order: usize, kind: Kind, corner_hertz: f64, rate:
 ///
 /// Why: a high cut at 12.5 kilohertz must read as its prototype at 16 and 20 kilohertz too (the known answer of #124); the bilinear
 /// design is several decibels off there at 48 kilohertz.
-pub fn design_matched(family: Family, order: usize, kind: Kind, corner_hertz: f64, rate: f64) -> Vec<Coef> {
+pub fn design_matched(family: Family, order: usize, kind: Kind, corner_hertz: f64, rate: f64) -> Vec<Coefficients> {
     if kind == Kind::AllPass {
         return design(family, order, kind, corner_hertz, rate);
     }
     let corner_angle = 2.0 * PI * corner_hertz.clamp(1.0, rate * 0.49) / rate;
-    let bilinear_constant = k_of(corner_hertz, rate);
+    let bilinear_constant = bilinear_constant_of(corner_hertz, rate);
     sections_of(&poles(family, order))
         .into_iter()
         .map(|(natural_frequency, quality)| {
@@ -276,7 +276,7 @@ pub fn design_matched(family: Family, order: usize, kind: Kind, corner_hertz: f6
 /// Gives the frequency at which the analogue prototype has the response that the bilinear design has at `frequency_hertz`:
 /// corner · tan(π frequency / rate) / tan(π corner / rate). Why: the exact known answer of a prewarped design at every frequency.
 pub fn warped(frequency_hertz: f64, corner_hertz: f64, rate: f64) -> f64 {
-    corner_hertz * (PI * frequency_hertz / rate).tan() / k_of(corner_hertz, rate)
+    corner_hertz * (PI * frequency_hertz / rate).tan() / bilinear_constant_of(corner_hertz, rate)
 }
 
 #[cfg(test)]

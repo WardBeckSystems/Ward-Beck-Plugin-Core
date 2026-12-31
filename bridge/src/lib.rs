@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 use std::path::{Path, PathBuf};
-use wbs_mxl::{FlowInfo, FlowSpec, ReadState, Reader, Track, Writer};
+use wbs_mxl::{FlowInformation, FlowSpecification, ReadState, Reader, Track, Writer};
 
 /// Lamp states handed to the panel.
 pub const LAMP_OFF: u8 = 0;
@@ -67,7 +67,7 @@ impl Default for BridgeParameters {
 #[derive(Default)]
 pub struct Shared {
     /// The flows found under the MXL root, for the panel's picker (refreshed every 2 s).
-    pub flows: Mutex<Vec<FlowInfo>>,
+    pub flows: Mutex<Vec<FlowInformation>>,
     /// The open RETURN reader; the audio thread only ever `try_lock`s it.
     pub reader: Mutex<Option<Reader>>,
     pub send_lamp: AtomicU8,
@@ -155,28 +155,28 @@ impl BridgePlugin {
     /// track carries the same state) gets a new one.
     fn open_writer(&mut self, channels: usize, maximum_block: usize) {
         self.writer = None;
-        let base = wbs_mxl::shm_base();
+        let base = wbs_mxl::shared_memory_base();
         for _ in 0..2 {
             let mut id = self.params.send_flow.read().unwrap().clone();
             if id.is_empty() {
                 id = wbs_mxl::new_uuid();
                 *self.params.send_flow.write().unwrap() = id.clone();
             }
-            let flow_specification = FlowSpec {
+            let flow_specification = FlowSpecification {
                 id: id.clone(),
                 label: send_label(&id),
                 description: send_description(None),
                 channels,
                 rate: self.rate.round() as u32,
-                ring_len: 0,
+                ring_length: 0,
                 quantum: maximum_block.max(1),
             };
             match Writer::create(&base, &flow_specification) {
                 Ok(writer) => {
                     *self.shared.send_label.lock().unwrap() = flow_specification.label;
-                    *self.shared.send_directory.lock().unwrap() = Some(writer.dir().to_path_buf());
+                    *self.shared.send_directory.lock().unwrap() = Some(writer.directory().to_path_buf());
                     // a flow made again (new rate, new block size) keeps its track's name
-                    name_from_track(&self.shared, &id, writer.dir(), true);
+                    name_from_track(&self.shared, &id, writer.directory(), true);
                     self.writer = Some(writer);
                     return;
                 }
@@ -200,7 +200,7 @@ impl BridgePlugin {
         self.worker = std::thread::Builder::new()
             .name("wbs-mxl-bridge".into())
             .spawn(move || {
-                let base = wbs_mxl::shm_base();
+                let base = wbs_mxl::shared_memory_base();
                 let mut tick = 0u32;
                 while !shared.stop.load(Ordering::Relaxed) {
                     if tick % 2 == 0 {
@@ -211,7 +211,7 @@ impl BridgePlugin {
                     }
                     if tick % 4 == 0 {
                         let mine = params.send_flow.read().unwrap().clone();
-                        let flows: Vec<FlowInfo> = wbs_mxl::list_flows(&base).into_iter().filter(|flow| flow.id != mine).collect();
+                        let flows: Vec<FlowInformation> = wbs_mxl::list_flows(&base).into_iter().filter(|flow| flow.id != mine).collect();
                         *shared.flows.lock().unwrap() = flows;
                     }
                     tick = tick.wrapping_add(1);
@@ -220,7 +220,7 @@ impl BridgePlugin {
                     let ok = {
                         let reader = shared.reader.lock().unwrap();
                         match reader.as_ref() {
-                            Some(reader) => wanted && (reader.info.id == want || reader.info.label == want) && reader.present(),
+                            Some(reader) => wanted && (reader.information.id == want || reader.information.label == want) && reader.present(),
                             None => !wanted,
                         }
                     };
@@ -313,7 +313,7 @@ impl Plugin for BridgePlugin {
                 if let Some(reader) = slot.as_mut() {
                     reader.read(channels, self.rate);
                     played = true;
-                    latency = (reader.latency() as f32 * self.rate / reader.info.rate.max(1) as f32).round() as u32;
+                    latency = (reader.latency() as f32 * self.rate / reader.information.rate.max(1) as f32).round() as u32;
                     if reader.state() == ReadState::Locked {
                         lamp = LAMP_ON;
                     }

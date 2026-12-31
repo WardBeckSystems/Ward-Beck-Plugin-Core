@@ -4,11 +4,11 @@
 //!
 //! 10 s of pink noise (as the Generators' pink) through the M423K (id DLY-1K) insert (TIME 10 milliseconds) and the M462 insert (MID 1 kilohertz,
 //! +6 decibels; LF and HF flat), into the CM-15 insert as its flow, the pink noise as its KEY (the REFERENCE). Mono, 256-frame
-//! blocks at 48 kilohertz, through `Preamp` (Insert::new) as the Tap's racks run them. The CM-14 on the same pink noise reads its
+//! blocks at 48 kilohertz, through `Preamp` (InsertSlot::new) as the Tap's racks run them. The CM-14 on the same pink noise reads its
 //! bands within ± 1.25 decibels of their mean (its own crate tests the ± 1 decibels done-when over twenty noises).
 
 use serde_json::json;
-use wbs_inserts::Insert;
+use wbs_inserts::InsertSlot;
 
 const RATE: u32 = 48_000;
 const BLOCK: usize = 256;
@@ -37,8 +37,8 @@ fn pink(seconds: f64, seed: u32) -> Vec<f32> {
 }
 
 /// Makes insert `id` with `settings`.
-fn insert(id: &str, settings: serde_json::Value) -> Insert {
-    let mut made = Insert::new(id).unwrap_or_else(|| panic!("no insert {id}"));
+fn insert(id: &str, settings: serde_json::Value) -> InsertSlot {
+    let mut made = InsertSlot::new(id).unwrap_or_else(|| panic!("no insert {id}"));
     made.dsp.set(settings.as_object().unwrap()).unwrap();
     made
 }

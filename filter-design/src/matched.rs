@@ -12,7 +12,7 @@
 //!
 //! Not for crossovers: matched low and high passes no longer sum to an all-pass (the bilinear ones do, exactly).
 
-use crate::biquad::Coef;
+use crate::biquad::Coefficients;
 use std::f64::consts::PI;
 
 /// Gives (φ0, φ1, φ2) at `angle` radians per sample. Why: the fit's basis.
@@ -31,7 +31,7 @@ pub const MAXIMUM_ANGLE: f64 = 0.9 * PI;
 /// back to the bilinear section).
 ///
 /// Why: one fit for every shape (low and high pass sections, band pass, notch, bell, shelves).
-pub fn second(pole_angle: f64, quality: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coef> {
+pub fn second(pole_angle: f64, quality: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coefficients> {
     if !(pole_angle > 0.0 && pole_angle < MAXIMUM_ANGLE && quality > 0.0) {
         return None;
     }
@@ -43,7 +43,7 @@ pub fn second(pole_angle: f64, quality: f64, squared_magnitude: impl Fn(f64) -> 
 
 /// Gives the section with denominator 1 + a1 z⁻¹ + a2 z⁻² and the numerator (three taps) whose squared magnitude puts
 /// the whole section on `squared_magnitude` at DC (direct current, 0 hertz), Nyquist and `match_angle`. None when no real numerator does. Why: [`second`] and [`first`].
-fn fit(a1: f64, a2: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coef> {
+fn fit(a1: f64, a2: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coefficients> {
     let (denominator_weight_0, denominator_weight_1, denominator_weight_2) = ((1.0 + a1 + a2).powi(2), (1.0 - a1 + a2).powi(2), -4.0 * a2);
     let denominator_squared = |angle: f64| {
         let (basis_0, basis_1, basis_2) = phis(angle);
@@ -65,19 +65,19 @@ fn fit(a1: f64, a2: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f6
         return None;
     }
     let numerator_0 = (half_sum + discriminant.max(0.0).sqrt()) / 2.0;
-    Some(Coef { b: [numerator_0, numerator_1, half_sum - numerator_0], a: [a1, a2] })
+    Some(Coefficients { numerator: [numerator_0, numerator_1, half_sum - numerator_0], denominator: [a1, a2] })
 }
 
 /// Gives the matched second-order high pass: poles as [`second`], the numerator b0·(1 − z⁻¹)² (the prototype's
 /// double zero at DC kept), b0 fitted to `squared_magnitude` at `match_angle`. Why: a free numerator keeps only one zero at DC, and the
 /// stopband falls at 6 decibels per octave instead of 12.
-pub fn second_highpass(pole_angle: f64, quality: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coef> {
+pub fn second_highpass(pole_angle: f64, quality: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coefficients> {
     let poles_only = second(pole_angle, quality, |_| 1.0, match_angle)?; // the poles only
-    let (denominator_weight_0, denominator_weight_1, denominator_weight_2) = ((1.0 + poles_only.a[0] + poles_only.a[1]).powi(2), (1.0 - poles_only.a[0] + poles_only.a[1]).powi(2), -4.0 * poles_only.a[1]);
+    let (denominator_weight_0, denominator_weight_1, denominator_weight_2) = ((1.0 + poles_only.denominator[0] + poles_only.denominator[1]).powi(2), (1.0 - poles_only.denominator[0] + poles_only.denominator[1]).powi(2), -4.0 * poles_only.denominator[1]);
     let match_angle = match_angle.clamp(1e-6, MAXIMUM_ANGLE);
     let (basis_0, basis_1, basis_2) = phis(match_angle);
     let numerator_gain = (squared_magnitude(match_angle) * (denominator_weight_0 * basis_0 + denominator_weight_1 * basis_1 + denominator_weight_2 * basis_2)).sqrt() / (4.0 * basis_1);
-    Some(Coef { b: [numerator_gain, -2.0 * numerator_gain, numerator_gain], a: poles_only.a })
+    Some(Coefficients { numerator: [numerator_gain, -2.0 * numerator_gain, numerator_gain], denominator: poles_only.denominator })
 }
 
 /// Gives the section for the prototype's real pole at s = −a (a in radians per sample, `pole_angle`): the pole mapped by z = e^(−a), with a
@@ -85,7 +85,7 @@ pub fn second_highpass(pole_angle: f64, quality: f64, squared_magnitude: impl Fn
 ///
 /// Why: the real pole of an odd-order prototype (and both of a Linkwitz-Riley 12 decibels per octave); a two-tap numerator left it
 /// over 1 decibel off two octaves above a 2 kilohertz corner at 48 kilohertz.
-pub fn first(pole_angle: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coef> {
+pub fn first(pole_angle: f64, squared_magnitude: impl Fn(f64) -> f64, match_angle: f64) -> Option<Coefficients> {
     if !(pole_angle > 0.0 && pole_angle < MAXIMUM_ANGLE) {
         return None;
     }
@@ -115,7 +115,7 @@ mod tests {
         let squared_magnitude = |angle: f64| pole_angle.powi(4) / ((pole_angle * pole_angle - angle * angle).powi(2) + (angle * pole_angle / quality).powi(2));
         let section = second(pole_angle, quality, squared_magnitude, pole_angle).unwrap();
         for angle in [1e-4, pole_angle, PI] {
-            let got = section.db(angle * 48000.0 / (2.0 * PI), 48000.0);
+            let got = section.decibels(angle * 48000.0 / (2.0 * PI), 48000.0);
             assert!((got - 10.0 * squared_magnitude(angle).log10()).abs() < 1e-6, "{angle}: {got}");
         }
     }
@@ -128,10 +128,10 @@ mod tests {
             let section = first(pole_angle, squared_magnitude, pole_angle).unwrap();
             // the high pass's DC point is its zero: −∞ both
             if high_pass {
-                assert!(section.b.iter().sum::<f64>().abs() < 1e-12);
+                assert!(section.numerator.iter().sum::<f64>().abs() < 1e-12);
             }
             for angle in if high_pass { vec![pole_angle, PI] } else { vec![1e-4, pole_angle, PI] } {
-                let got = section.db(angle * 48000.0 / (2.0 * PI), 48000.0);
+                let got = section.decibels(angle * 48000.0 / (2.0 * PI), 48000.0);
                 assert!((got - 10.0 * squared_magnitude(angle).log10()).abs() < 1e-6, "hp {high_pass} {angle}: {got}");
             }
         }

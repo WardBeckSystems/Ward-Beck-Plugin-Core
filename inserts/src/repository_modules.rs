@@ -26,15 +26,15 @@
 //!
 //! Why one file: every one of them is the same four lines; a new one is one `repository_insert!` line.
 
-use super::Dsp;
+use super::InsertProcessor;
 use serde_json::{Map, Value};
 
-/// Makes insert `$name` over the repository crate's type `$ty`. Why: the crates share the shape of the Dsp trait, without
+/// Makes insert `$name` over the repository crate's type `$ty`. Why: the crates share the shape of the InsertProcessor trait, without
 /// depending on this crate (no cycle: Plugin-Core takes them by git URL (Uniform Resource Locator)).
 macro_rules! repository_insert {
     ($name:ident, $ty:ty $(, $read_meters:ident)?) => {
         pub struct $name(pub $ty);
-        impl Dsp for $name {
+        impl InsertProcessor for $name {
             fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
                 self.0.process(sample_rate, channels)
             }
@@ -67,7 +67,7 @@ repository_insert!(M406L, wbs_leveler::M406L, read_meters);
 macro_rules! repository_insert_keyed {
     ($name:ident, $ty:ty) => {
         pub struct $name(pub $ty);
-        impl Dsp for $name {
+        impl InsertProcessor for $name {
             fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
                 self.0.process(sample_rate, channels)
             }
@@ -99,7 +99,7 @@ repository_insert_keyed!(M423, wbs_m423::LongDelay);
 macro_rules! repository_insert_split {
     ($name:ident, $ty:ty) => {
         pub struct $name(pub $ty);
-        impl Dsp for $name {
+        impl InsertProcessor for $name {
             fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
                 self.0.process(sample_rate, channels)
             }
@@ -136,7 +136,7 @@ repository_insert_keyed!(CM15, wbs_transfer_function::CM15);
 
 #[cfg(test)]
 mod tests {
-    use crate::Insert;
+    use crate::InsertSlot;
     use serde_json::json;
 
     /// Each module of the plugin bundle gives by `read_meters` the same names and values as `meters`, before any audio
@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn read_meters_gives_what_meters_gives() {
         for (id, true_peak) in ["M466C", "M466L", "M466D", "M466S", "M464V", "M462P", "M402G", "M404F", "M467E", "M466R", "M406L", "M466X", "M466"].into_iter().map(|id| (id, false)).chain([("M466L", true)]) {
-            let mut insert = Insert::new(id).expect("listed");
+            let mut insert = InsertSlot::new(id).expect("listed");
             if true_peak {
                 insert.dsp.set(json!({"tp": true}).as_object().unwrap()).unwrap();
             }
@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn m425_is_an_insert_with_its_settings() {
-        let mut insert = Insert::new("M425").expect("M425 is listed");
+        let mut insert = InsertSlot::new("M425").expect("M425 is listed");
         insert.dsp.set(json!({"sel": 2, "invert": true}).as_object().unwrap()).unwrap();
         let settings = insert.dsp.settings();
         assert_eq!((settings["sel"].clone(), settings["invert"].clone(), settings["pre_gain_db"].clone()), (json!(2), json!(true), json!(0.0)));
@@ -186,7 +186,7 @@ mod tests {
 
     #[test]
     fn m468s_is_an_insert_that_swaps() {
-        let mut insert = Insert::new("M468S").expect("M468S is listed");
+        let mut insert = InsertSlot::new("M468S").expect("M468S is listed");
         insert.dsp.set(json!({"preset": 1}).as_object().unwrap()).unwrap();
         assert_eq!(insert.dsp.settings()["preset"], json!(1));
         let mut left = vec![0.5f32; 64];
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn m464v_is_an_insert_that_cuts() {
-        let mut insert = Insert::new("M464V").expect("M464V is listed");
+        let mut insert = InsertSlot::new("M464V").expect("M464V is listed");
         insert.dsp.set(json!({"type": "hp", "family": "bw", "slope": 48, "hz": 1000.0}).as_object().unwrap()).unwrap();
         // 250 hertz two octaves under a 48 decibels per octave corner: about −96 decibels
         let mut signal: Vec<f32> = (0..48000).map(|sample_index| (std::f32::consts::TAU * 250.0 * sample_index as f32 / 48000.0).sin()).collect();
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     fn m462p_is_an_insert_that_boosts_its_band() {
-        let mut insert = Insert::new("M462P").expect("M462P is listed");
+        let mut insert = InsertSlot::new("M462P").expect("M462P is listed");
         insert.dsp.set(json!({"sel": 3, "hz": 1000.0, "gain_db": 12.0, "q": 1.0}).as_object().unwrap()).unwrap();
         let mut signal: Vec<f32> = (0..48000).map(|sample_index| 0.1 * (std::f32::consts::TAU * 1000.0 * sample_index as f32 / 48000.0).sin()).collect();
         insert.dsp.process(48000, &mut [&mut signal]);
@@ -220,7 +220,7 @@ mod tests {
     /// Why: the M402G is listed and a fader moves its centre by its reading (its solve runs through the insert).
     #[test]
     fn m402g_is_an_insert_whose_centre_reads_its_fader() {
-        let mut insert = crate::Insert::new("M402G").expect("M402G listed");
+        let mut insert = crate::InsertSlot::new("M402G").expect("M402G listed");
         insert.dsp.set(serde_json::json!({"g18": 6.0}).as_object().unwrap()).unwrap();
         let sample_count = 48000;
         let mut signal: Vec<f32> = (0..sample_count).map(|sample_index| (std::f64::consts::TAU * 1000.0 * sample_index as f64 / 48000.0).sin() as f32 * 0.1).collect();
@@ -233,7 +233,7 @@ mod tests {
     /// Why: the M404F is listed, delays by its block and reports it.
     #[test]
     fn m404f_is_an_insert_that_reports_its_latency() {
-        let mut insert = crate::Insert::new("M404F").expect("M404F listed");
+        let mut insert = crate::InsertSlot::new("M404F").expect("M404F listed");
         insert.dsp.set(serde_json::json!({"coefs": "1"}).as_object().unwrap()).unwrap();
         let mut signal = vec![0f32; 1024];
         signal[0] = 1.0;
@@ -245,7 +245,7 @@ mod tests {
     /// Why: the M418 is listed, splits into its ways (through Preamp too), and the ways sum flat.
     #[test]
     fn m418_is_an_insert_that_splits_into_ways() {
-        let mut insert = crate::Insert::new("M418").expect("M418 listed");
+        let mut insert = crate::InsertSlot::new("M418").expect("M418 listed");
         insert.dsp.set(serde_json::json!({"ways": 3, "f1": 300.0, "f2": 3000.0}).as_object().unwrap()).unwrap();
         assert_eq!(insert.dsp.ways(), 3);
         let signal: Vec<f32> = (0..4800).map(|sample_index| (std::f64::consts::TAU * 1000.0 * sample_index as f64 / 48000.0).sin() as f32).collect();

@@ -25,7 +25,7 @@
 //! `release_ms`, `output_db`; read only: `threshold_dbfs`, `ratio` ("3:1" … "L"). Meters: `gr_db`, `out_dbfs`, `comp` (1
 //! decibel or more off).
 
-use super::{flag_setting, number_setting, Dsp};
+use super::{flag_setting, number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 /// The ratios of the COMP/L switch, by position; the last, L, is the limit (infinity to 1).
@@ -107,7 +107,7 @@ impl McCurdyCompressor {
     }
 }
 
-impl Dsp for McCurdyCompressor {
+impl InsertProcessor for McCurdyCompressor {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate != self.sample_rate && sample_rate > 0 {
             self.sample_rate = sample_rate;

@@ -14,7 +14,7 @@
 //!
 //! IN out: straight through. Meters: `fault` (any defect switched in), one per switch.
 
-use super::{flag_setting, Dsp};
+use super::{flag_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 #[derive(Clone, Copy, Default)]
@@ -81,7 +81,7 @@ const BUZZ_AMPLITUDE: f32 = 0.005_012;
 const HUM_AMPLITUDE: f32 = 0.01;
 const CROSSTALK_AMPLITUDE: f32 = 0.031_62;
 
-impl Dsp for Rma404 {
+impl InsertProcessor for Rma404 {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         if sample_rate == 0 || channels.is_empty() { return; }
         let channel_count = channels.len();

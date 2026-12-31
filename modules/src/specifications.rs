@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The settings of each module as plugin parameters: the key its DSP (Digital Signal Processing) takes (`Dsp::set`), the range its DSP checks,
+//! The settings of each module as plugin parameters: the key its DSP (Digital Signal Processing) takes (`InsertProcessor::set`), the range its DSP checks,
 //! the default it starts at.
 //!
 //! Why a table: the inserts take JSON (JavaScript Object Notation) settings; a plugin needs fixed parameters. The ranges are the DSP's own (each
@@ -263,7 +263,7 @@ mod tests {
     use super::*;
     use serde_json::{json, Map, Value};
 
-    fn set(insert: &mut wbs_inserts::Insert, key: &str, value: Value) -> Result<(), String> {
+    fn set(insert: &mut wbs_inserts::InsertSlot, key: &str, value: Value) -> Result<(), String> {
         let mut settings = Map::new();
         settings.insert(key.into(), value);
         insert.dsp.set(&settings)
@@ -273,7 +273,7 @@ mod tests {
     #[test]
     fn ranges_are_the_dsps() {
         for id in crate::IDS {
-            let mut insert = wbs_inserts::Insert::new(id).unwrap();
+            let mut insert = wbs_inserts::InsertSlot::new(id).unwrap();
             let have = insert.dsp.settings();
             for specification in for_module(id) {
                 if specification.band.is_some() || specification.key == "sel" {

@@ -13,13 +13,13 @@
 //! {slot, index, move: n}                   move it to position n
 //! ```
 //!
-//! [`Chains::process`] does not allocate: a chain runs over the host's own buffers.
+//! [`InsertChains::process`] does not allocate: a chain runs over the host's own buffers.
 
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 
 /// One module's DSP behind a common face.
-pub trait Dsp: Send {
+pub trait InsertProcessor: Send {
     /// `chans`: planar audio, processed in place.
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]);
     /// The settings to save, as JSON, by the names that `set` takes.
@@ -82,7 +82,7 @@ pub struct ModuleDefinition {
     pub year: u32,
     /// "FILTERS" or "DYNAMICS": the rack it stands in
     pub category: &'static str,
-    make: fn() -> Box<dyn Dsp>,
+    make: fn() -> Box<dyn InsertProcessor>,
 }
 
 /// Every module that can be inserted. An `id` is for good (saved settings and the API (Application Programming Interface) use it); the face may show a newer model
@@ -150,22 +150,22 @@ pub fn modules_json() -> Value {
 }
 
 /// One module in a chain: its id, whether it is on, and its DSP.
-pub struct Insert {
+pub struct InsertSlot {
     pub module: &'static str,
     pub on: bool,
-    pub dsp: Box<dyn Dsp>,
+    pub dsp: Box<dyn InsertProcessor>,
 }
 
-impl Insert {
+impl InsertSlot {
     /// Makes the module with this id, with its defaults (None: no such module).
-    pub fn new(module: &str) -> Option<Insert> {
+    pub fn new(module: &str) -> Option<InsertSlot> {
         // The M466P Peak Limiter, retired 2026-12-13|59 into the M466L (user: "this limiter should be retired and
         // consolidated with the M466L"): a saved M466P loads as an M466L in TRUE PEAK, its settings by the same names.
         if module.eq_ignore_ascii_case("M466P") {
-            return Some(Insert { module: "M466L", on: true, dsp: Box::new(Preamp::new(Box::new(m466parts::M466Part::true_peak()))) });
+            return Some(InsertSlot { module: "M466L", on: true, dsp: Box::new(Preamp::new(Box::new(m466parts::M466Part::true_peak()))) });
         }
         let definition = MODULES.iter().find(|candidate| candidate.id.eq_ignore_ascii_case(module))?;
-        Some(Insert { module: definition.id, on: true, dsp: Box::new(Preamp::new((definition.make)())) })
+        Some(InsertSlot { module: definition.id, on: true, dsp: Box::new(Preamp::new((definition.make)())) })
     }
 
     /// The module as JSON: `module`, `on`, `settings`, and `meters` when asked.
@@ -178,18 +178,18 @@ impl Insert {
     }
 }
 
-/// Chains of inserts by slot name. `slots`: the names allowed (empty = any).
-pub struct Chains {
+/// Insert chains by slot name. `slots`: the names allowed (empty = any).
+pub struct InsertChains {
     pub slots: Vec<String>,
-    pub chains: BTreeMap<String, Vec<Insert>>,
+    pub chains: BTreeMap<String, Vec<InsertSlot>>,
 }
 
-/// What a [`Chains::post`] did, for a host's log.
+/// What a [`InsertChains::post`] did, for a host's log.
 pub type Change = String;
 
-impl Chains {
-    pub fn new(slots: &[&str]) -> Chains {
-        Chains { slots: slots.iter().map(|slot| slot.to_string()).collect(), chains: BTreeMap::new() }
+impl InsertChains {
+    pub fn new(slots: &[&str]) -> InsertChains {
+        InsertChains { slots: slots.iter().map(|slot| slot.to_string()).collect(), chains: BTreeMap::new() }
     }
 
     pub fn active(&self, slot: &str) -> bool {
@@ -237,7 +237,7 @@ impl Chains {
         Value::Object(self.chains.iter().filter(|(_, chain)| !chain.is_empty()).map(|(slot, chain)| (slot.clone(), Value::Array(chain.iter().map(|insert| insert.json(false)).collect()))).collect())
     }
 
-    /// Chains as [`Chains::save`] wrote them; unknown modules and bad settings are skipped, a retired one (RETIRED)
+    /// Chains as [`InsertChains::save`] wrote them; unknown modules and bad settings are skipped, a retired one (RETIRED)
     /// with a line on stderr.
     pub fn load(&mut self, saved: &Value) {
         let Some(saved_chains) = saved.as_object() else { return };
@@ -245,7 +245,7 @@ impl Chains {
             if !self.slots.is_empty() && !self.slots.contains(slot) {
                 continue;
             }
-            let chain: Vec<Insert> = list
+            let chain: Vec<InsertSlot> = list
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -255,7 +255,7 @@ impl Chains {
                         eprintln!("inserts: slot {slot}: the {id} was retired ({why}); it loads as nothing, the audio passes");
                         return None;
                     }
-                    let mut insert = Insert::new(name)?;
+                    let mut insert = InsertSlot::new(name)?;
                     insert.on = saved_insert.get("on").and_then(Value::as_bool).unwrap_or(true);
                     if let Some(Value::Object(settings)) = saved_insert.get("settings") {
                         let _ = insert.dsp.set(settings);
@@ -279,7 +279,7 @@ impl Chains {
         }
         let chain = self.chains.entry(slot.clone()).or_default();
         if let Some(add) = command.get("add").and_then(Value::as_str) {
-            let insert = Insert::new(add).ok_or_else(|| format!("no module '{add}' (have {})", MODULES.iter().map(|module| module.id).collect::<Vec<_>>().join(", ")))?;
+            let insert = InsertSlot::new(add).ok_or_else(|| format!("no module '{add}' (have {})", MODULES.iter().map(|module| module.id).collect::<Vec<_>>().join(", ")))?;
             let what = format!("{slot}: {} inserted at position {}", insert.module, chain.len() + 1);
             chain.push(insert);
             return Ok(what);
@@ -326,7 +326,7 @@ fn number_setting(key: &str, value: &Value, low: f32, high: f32) -> Result<f32, 
 /// soft clip after it, then OUTPUT. At their defaults (0 decibels, 0 %, 0 %, 0 decibels) the audio is untouched. Its settings sit
 /// beside the module's own: `pre_gain_db` −20 … +40, `pre_drive` 0 … 100, `out_drive` 0 … 100, `out_db` −20 … +20.
 pub struct Preamp {
-    inner: Box<dyn Dsp>,
+    inner: Box<dyn InsertProcessor>,
     gain_decibels: f32,
     drive: f32,
     output_drive: f32,
@@ -350,7 +350,7 @@ fn soft_clip(channels: &mut [&mut [f32]], gain: f32, drive: f32) {
 }
 
 impl Preamp {
-    pub fn new(inner: Box<dyn Dsp>) -> Preamp {
+    pub fn new(inner: Box<dyn InsertProcessor>) -> Preamp {
         Preamp { inner, gain_decibels: 0.0, drive: 0.0, output_drive: 0.0, output_decibels: 0.0, split_input: Vec::new() }
     }
 
@@ -378,7 +378,7 @@ impl Preamp {
     }
 }
 
-impl Dsp for Preamp {
+impl InsertProcessor for Preamp {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         self.front(channels);
         self.inner.process(sample_rate, channels);
@@ -507,7 +507,7 @@ mod repository_modules;
 
 /// M466 Compressor - Limiter (MODULES.DYNAMICS.M466).
 mod m466 {
-    use super::{flag_setting, number_setting, Dsp};
+    use super::{flag_setting, number_setting, InsertProcessor};
     use serde_json::{json, Map, Value};
     use wbs_m466::dsp::M466;
 
@@ -522,7 +522,7 @@ mod m466 {
         }
     }
 
-    impl Dsp for Insert {
+    impl InsertProcessor for Insert {
         rate_and_process!();
 
         /// KEY (XTM.WBSps.ca#133): the detector hears the KEY, the gain element works on the programme. Why: a music
@@ -606,7 +606,7 @@ mod m466 {
 /// M406B Compressor/Limiter (MODULES.DYNAMICS.M406B): switch positions (THRESHOLD 0 … 10 = +8 … −12 dBm, COMPRESSION
 /// 0 … 4 = 2, 3, 5, 10:1, L, RECOVERY 0 … 4 = ¼ … 5 s, DE-ESS 0 … 4 = 0 … 8 decibels); what they mean is read only.
 mod m406b {
-    use super::{flag_setting, number_setting, Dsp};
+    use super::{flag_setting, number_setting, InsertProcessor};
     use serde_json::{json, Map, Value};
     use wbs_m406b::dsp::{DE_ESS_DB, M406B, RECOVERY_S, SLOPES, THRESHOLD_DBM};
 
@@ -621,7 +621,7 @@ mod m406b {
         }
     }
 
-    impl Dsp for Insert {
+    impl InsertProcessor for Insert {
         rate_and_process!();
 
         fn settings(&self) -> Value {
@@ -662,7 +662,7 @@ mod m406b {
 
 /// M467 Noise Gate (MODULES.DYNAMICS.M467).
 mod m467 {
-    use super::{flag_setting, number_setting, Dsp};
+    use super::{flag_setting, number_setting, InsertProcessor};
     use serde_json::{json, Map, Value};
     use wbs_m467::dsp::M467;
 
@@ -677,7 +677,7 @@ mod m467 {
         }
     }
 
-    impl Dsp for Insert {
+    impl InsertProcessor for Insert {
         rate_and_process!();
 
         fn process_keyed(&mut self, sample_rate: u32, channels: &mut [&mut [f32]], key: &[&[f32]]) {
@@ -727,7 +727,7 @@ mod m467 {
 
 /// The M464 and M404 cut filters and the M402B (MODULES.FILTERS.M464, M404, M402B): switch positions.
 mod filters {
-    use super::{flag_setting, number_setting, Dsp};
+    use super::{flag_setting, number_setting, InsertProcessor};
     use serde_json::{json, Map, Value};
 
     pub struct M464Insert {
@@ -741,7 +741,7 @@ mod filters {
         }
     }
 
-    impl Dsp for M464Insert {
+    impl InsertProcessor for M464Insert {
         rate_and_process!();
 
         fn settings(&self) -> Value {
@@ -783,7 +783,7 @@ mod filters {
         }
     }
 
-    impl Dsp for M402BInsert {
+    impl InsertProcessor for M402BInsert {
         rate_and_process!();
 
         fn settings(&self) -> Value {
@@ -828,7 +828,7 @@ mod filters {
         }
     }
 
-    impl Dsp for M404Insert {
+    impl InsertProcessor for M404Insert {
         rate_and_process!();
 
         fn settings(&self) -> Value {
@@ -874,7 +874,7 @@ mod filters {
 
 /// The M462 family equalisers (MODULES.FILTERS.M462, M462A, M462B).
 mod equalisers {
-    use super::{flag_setting, number_setting, Dsp};
+    use super::{flag_setting, number_setting, InsertProcessor};
     use serde_json::{json, Map, Value};
 
     macro_rules! eq_insert {
@@ -888,7 +888,7 @@ mod equalisers {
                     $Name { rate: 48000, dsp: $crate_name::dsp::$Processor::new(48000.0) }
                 }
             }
-            impl Dsp for $Name {
+            impl InsertProcessor for $Name {
                 rate_and_process!();
                 fn settings(&self) -> Value {
                     let settings = self.dsp.settings();
@@ -936,22 +936,22 @@ mod equalisers {
 mod tests {
     use super::*;
 
-    fn post(chains: &mut Chains, command: Value) -> Result<Change, String> {
+    fn post(chains: &mut InsertChains, command: Value) -> Result<Change, String> {
         chains.post(command.as_object().unwrap())
     }
 
     /// A chain saved with the retired M807 loads without it: the audio passes, the other inserts stay.
     #[test]
     fn a_saved_m807_loads_as_nothing() {
-        let mut chains = Chains::new(&[]);
+        let mut chains = InsertChains::new(&[]);
         chains.load(&json!({"1": [{"module": "M807", "settings": {"go": true}}, {"module": "M425", "settings": {}}]}));
         assert_eq!(chains.chains["1"].iter().map(|insert| insert.module).collect::<Vec<_>>(), vec!["M425"]);
-        assert!(Insert::new("M807").is_none());
+        assert!(InsertSlot::new("M807").is_none());
     }
 
     #[test]
     fn every_module_inserts_and_processes() {
-        let mut chains = Chains::new(&[]);
+        let mut chains = InsertChains::new(&[]);
         for module in MODULES {
             post(&mut chains, json!({"slot": "1", "add": module.id})).unwrap();
         }
@@ -963,7 +963,7 @@ mod tests {
 
     #[test]
     fn the_limiter_limits_and_settings_are_checked() {
-        let mut chains = Chains::new(&["0", "1"]);
+        let mut chains = InsertChains::new(&["0", "1"]);
         assert!(post(&mut chains, json!({"slot": "7", "add": "M466"})).is_err());
         assert!(post(&mut chains, json!({"slot": "0", "add": "M999"})).is_err());
         post(&mut chains, json!({"slot": "0", "add": "M466"})).unwrap();
@@ -978,7 +978,7 @@ mod tests {
 
     #[test]
     fn the_m464_cuts_low_end() {
-        let mut chains = Chains::new(&[]);
+        let mut chains = InsertChains::new(&[]);
         post(&mut chains, json!({"slot": "x", "add": "M464"})).unwrap();
         post(&mut chains, json!({"slot": "x", "index": 0, "settings": {"lf_in": true, "lf": 10}})).unwrap();
         // 50 hertz far below the top LF CUT position: well down after it settles
@@ -990,13 +990,13 @@ mod tests {
 
     #[test]
     fn saved_chains_load_back_and_move() {
-        let mut chains = Chains::new(&[]);
+        let mut chains = InsertChains::new(&[]);
         post(&mut chains, json!({"slot": "2", "add": "M404"})).unwrap();
         post(&mut chains, json!({"slot": "2", "add": "M467"})).unwrap();
         post(&mut chains, json!({"slot": "2", "index": 0, "settings": {"mode": "lo", "lf": 4}})).unwrap();
         post(&mut chains, json!({"slot": "2", "index": 1, "move": 0})).unwrap();
         let saved = chains.save();
-        let mut reloaded = Chains::new(&[]);
+        let mut reloaded = InsertChains::new(&[]);
         reloaded.load(&saved);
         assert_eq!(reloaded.save(), saved);
         assert_eq!(reloaded.chains["2"][0].module, "M467");
@@ -1005,7 +1005,7 @@ mod tests {
 
     #[test]
     fn the_preamp() {
-        let mut insert = Insert::new("M464").unwrap();
+        let mut insert = InsertSlot::new("M464").unwrap();
         assert_eq!(insert.dsp.settings()["pre_drive"], json!(0.0));
         let mut changes = Map::new();
         changes.insert("pre_gain_db".into(), json!(6.0));

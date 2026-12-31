@@ -17,7 +17,7 @@
 //! limiter should be retired and consolidated with the M466L"): CEILING −12 … 0 decibels true peak, LOOK-AHEAD 0.5 … 5 milliseconds (its
 //! latency, to the sample), RELEASE 10 … 1000 milliseconds, DRIVE 0 … +20 decibels, LINK. In TRUE PEAK the M466's circuit, SENS and
 //! MAKEUP stand aside: DRIVE is the gain into it and CEILING is the output's level (a MAKEUP after it would break the
-//! ceiling). A saved M466P loads as an M466L in TRUE PEAK with the same settings (lib.rs `Insert::new`).
+//! ceiling). A saved M466P loads as an M466L in TRUE PEAK with the same settings (lib.rs `InsertSlot::new`).
 //!
 //! All: INSERT (in / out). Meters as the M466's, and `vu` (the output, −20 … +3 on the VU, 0 VU = −20 decibels relative to full scale).
 //! M466L and M466C take a KEY, as the M466 (XTM.WBSps.ca#133): their detector hears it. The de-esser listens to its
@@ -25,7 +25,7 @@
 
 use super::m466::Insert as M466;
 use super::truepeak::TruePeakLimiter;
-use super::{number_setting, Dsp};
+use super::{number_setting, InsertProcessor};
 use serde_json::{json, Map, Value};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -83,7 +83,7 @@ impl M466Part {
     fn has_makeup(&self) -> bool { true }
 }
 
-impl Dsp for M466Part {
+impl InsertProcessor for M466Part {
     fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
         self.process_keyed(sample_rate, channels, &[]);
     }
