@@ -317,3 +317,65 @@ fn uuids_are_version_4_and_differ() {
     assert_eq!(first.len(), 36);
     assert_eq!(&first[14..15], "4");
 }
+
+#[test]
+fn a_flow_in_two_domains_is_listed_once_from_the_least_nested() {
+    let base = scratch("two-domains");
+    let id = new_uuid();
+    let writer = Writer::create(&base, &test_flow(&id, 1, 1000)).unwrap();
+    let copy = base.join("outer").join("inner").join(format!("{id}.mxl-flow"));
+    fs::create_dir_all(&copy).unwrap();
+    for file_name in ["flow_def.json", "data", "channels"] {
+        fs::copy(writer.dir().join(file_name), copy.join(file_name)).unwrap();
+    }
+    let flows = list_flows(&base);
+    assert_eq!(flows.len(), 1, "{flows:?}");
+    assert_eq!((flows[0].domain.as_str(), flows[0].dir.as_path()), (PLUGINS_DOMAIN_LABEL, writer.dir()));
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_kept_flow_stays_and_a_removed_one_is_not_present() {
+    let base = scratch("keep");
+    let (kept_id, removed_id) = (new_uuid(), new_uuid());
+    let mut kept = Writer::create(&base, &test_flow(&kept_id, 1, 1000)).unwrap();
+    let removed = Writer::create(&base, &test_flow(&removed_id, 1, 1000)).unwrap();
+    kept.keep_on_drop();
+    let reader = Reader::open(&find_flow(&base, &removed_id).unwrap()).unwrap();
+    assert!(reader.present());
+    drop(kept);
+    drop(removed);
+    assert!(!reader.present(), "its writer removed it");
+    assert!(find_flow(&base, &kept_id).is_some(), "kept after its writer");
+    let _ = fs::remove_dir_all(&base);
+}
+
+#[test]
+fn a_reader_trims_its_rate_toward_its_latency() {
+    let base = scratch("trim");
+    let id = new_uuid();
+    let mut writer = Writer::create(&base, &test_flow(&id, 1, 48000)).unwrap();
+    writer.set_clock_locked(false);
+    let mut written = 0usize;
+    let mut write_ramp = |writer: &mut Writer, count: usize| {
+        let ramp: Vec<f32> = (written..written + count).map(|frame| frame as f32).collect();
+        writer.write(&[&ramp]);
+        written += count;
+    };
+    write_ramp(&mut writer, 1024);
+    let mut reader = Reader::open(&find_flow(&base, &id).unwrap()).unwrap();
+    reader.set_latency(256);
+    let mut block = [0.0f32; 64];
+    // The ramp's value is its frame, so the span of a block is the rate it was read at.
+    let mut span = |reader: &mut Reader| {
+        reader.read(&mut [&mut block[..]], 48000.0);
+        block[63] - block[0]
+    };
+    assert!((span(&mut reader) - 63.0).abs() < 0.01, "locks at the flow's own rate");
+    // 192 frames behind, closer than the latency: a little slower
+    assert!((span(&mut reader) - 63.0 * 0.9995).abs() < 0.01, "slower when too close");
+    // far behind the latency: faster, by 0.1 % at most
+    write_ramp(&mut writer, 328);
+    assert!((span(&mut reader) - 63.0 * 1.001).abs() < 0.01, "faster when too far");
+    let _ = fs::remove_dir_all(&base);
+}

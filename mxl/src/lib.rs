@@ -88,6 +88,8 @@ pub fn claim_private_folder(folder: &Path) -> bool {
     if let Some(parent) = folder.parent() {
         let _ = fs::create_dir_all(parent);
     }
+    // Only unix sets a mode on it.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {
