@@ -74,7 +74,9 @@ jobs:
         with:
           workspaces: SOFTWARE/plugin
       - name: Test the DSP
-        run: cargo test --no-default-features   # not --locked: the lock was made against the local Plugin-Core (WBSps.ca override)
+        # --locked: a Cargo.lock that does not fit a clone of the module repository alone stops the release here, before
+        # anything is built (the bundle and the standalone below use the same lock)
+        run: cargo test --locked --no-default-features
       - name: Bundle
         run: |
           if [ "$RUNNER_OS" = macOS ]; then

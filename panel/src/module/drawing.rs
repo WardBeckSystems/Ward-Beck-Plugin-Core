@@ -6,6 +6,8 @@ mod knob;
 mod meter;
 mod paint;
 mod parts;
+#[cfg(test)]
+mod tests;
 
 pub use paint::{robertson, setup};
 

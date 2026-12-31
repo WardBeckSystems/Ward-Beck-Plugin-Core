@@ -78,8 +78,10 @@ impl CheckIn {
         CheckIn::start_to(TAP_PORT, model, name, format, version)
     }
 
-    /// Starts checking in with the Tap on `port`. Why: the tests use a port of their own, never the running Tap's.
-    fn start_to(port: u16, model: &str, name: &str, format: &str, version: &str) -> CheckIn {
+    /// The entry for tests: starts checking in with 127.0.0.1:`port` in place of the running Tap. Why: a test, here or in
+    /// a plug-in's own repository, listens on a port of its own and never reaches the Tap a person is using. The address
+    /// stays this computer's, whoever calls it.
+    pub fn start_to(port: u16, model: &str, name: &str, format: &str, version: &str) -> CheckIn {
         let body = serde_json::json!({
             "id": instance_id(),
             "model": model,
@@ -198,6 +200,54 @@ mod tests {
         drop(CheckIn::start_to(port, "M466C", "Compressor", "CLAP", "0.0.0"));
         // the drop rings the stop and joins: well under the 30-second wait
         assert!(started.elapsed() < Duration::from_secs(5));
+    }
+
+    /// Reads one request from `stream` up to the end of its JSON (JavaScript Object Notation) body.
+    fn read_request(stream: &mut TcpStream) -> String {
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut received = Vec::new();
+        let mut chunk = [0u8; 1024];
+        while received.last() != Some(&b'}') {
+            let length = stream.read(&mut chunk).unwrap();
+            assert!(length > 0, "the check-in closed before its body ended");
+            received.extend_from_slice(&chunk[..length]);
+        }
+        String::from_utf8(received).unwrap()
+    }
+
+    #[test]
+    fn started_check_in_tells_what_it_is() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let check_in = CheckIn::start_to(listener.local_addr().unwrap().port(), "M466C", "Compressor", "CLAP", "1.2.3");
+        let (mut stream, _) = listener.accept().unwrap();
+        let request = read_request(&mut stream);
+        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n").unwrap();
+        drop(check_in);
+        assert!(request.starts_with("POST /api/daw HTTP/1.1\r\n"));
+        let body: serde_json::Value = serde_json::from_str(request.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        for (field, expected) in [("model", "M466C"), ("name", "COMPRESSOR"), ("format", "CLAP"), ("version", "1.2.3")] {
+            assert_eq!(body[field], expected, "{field}");
+        }
+        // the drop joined the thread: nothing else is on its way
+        listener.set_nonblocking(true).unwrap();
+        assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn removal_waits_at_most_one_timeout_for_silent_tap() {
+        // a Tap that accepts, takes the whole request and never answers: the plug-in is removed in the middle of the wait
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let check_in = CheckIn::start_to(listener.local_addr().unwrap().port(), "M464", "Filter", "VST3", "0.0.0");
+        let (mut stream, _) = listener.accept().unwrap();
+        read_request(&mut stream);
+        let started = std::time::Instant::now();
+        drop(check_in);
+        let waited = started.elapsed();
+        println!("removal with a silent Tap took {waited:?}");
+        // one second of margin for a busy computer; without the TIMEOUT the drop would never end
+        assert!(waited < TIMEOUT + Duration::from_secs(1), "{waited:?}");
+        // the connection was still open on this side all that time: it was the check-in that gave up
+        drop(stream);
     }
 
     #[test]
