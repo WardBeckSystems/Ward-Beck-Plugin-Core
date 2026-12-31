@@ -138,7 +138,7 @@ The panel pictures (`manual/panel.png`, numbered; `manual/panel-pressed.png`, bu
 ```bash
 cd SOFTWARE/plugin                              # in a module repo
 cargo xtask bundle wbs-m464 --release          # target/bundled/wbs-m464.vst3 and .clap
-cargo test --no-default-features               # the DSP's tests
+cargo test --locked --no-default-features      # the DSP's tests, as the release runs them
 cargo run --release --features standalone --bin wbs-m464-standalone   # the panel without a DAW
 ```
 

@@ -8,6 +8,7 @@ The source is correct if this document is different.
 
 | Date | Change |
 |---|---|
+| 2026-12-30 | `wbs_panel::CheckIn::start_to`: the check-in with a port of your own, for tests. |
 | 2026-12-19 | `wbs_panel::CheckIn`: a plugin tells the local Audio Tap that it runs. |
 | 2026-12-19 | Public names are spelled in full (for example `ModuleDefinition`, `FaceDefinition`). Parameter identifiers, CLAP and VST3 identifiers and saved setting keys did not change. |
 | 2026-12-13 | `InsertProcessor::ways` and `InsertProcessor::split` for a module that splits its input. `InsertProcessor::process_keyed` and `InsertProcessor::keyed` for a KEY input. |
@@ -59,6 +60,9 @@ self.check_in = Some(wbs_panel::CheckIn::start(model, name, wbs_panel::format_of
 ```
 
 It uses its own thread, not the audio thread. See [HTTP-API.md](HTTP-API.md).
+
+In a test, start it with `CheckIn::start_to(port, …)` and listen on that port of 127.0.0.1. `CheckIn::start` posts to the
+Audio Tap that runs on the computer.
 
 ## MXL flows (`mxl/`)
 

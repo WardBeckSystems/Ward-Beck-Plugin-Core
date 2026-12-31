@@ -11,9 +11,13 @@
 //! Everything is drawn with egui shapes (no images), so it is sharp at any size.
 
 pub mod check_in;
+#[cfg(test)]
+mod face_tests;
 mod logo;
 mod map;
 pub mod module;
+#[cfg(test)]
+mod test_screen;
 
 pub use check_in::{format_of, CheckIn};
 pub use module::{robertson, setup, Bind, FaceDefinition, Rack, Wiring};
@@ -115,7 +119,7 @@ pub enum Size {
     Small,
 }
 
-/// Where a knob sits on its module, and how big it is: `along` and `across` in drawing units (as `Face::p`).
+/// Where a knob sits on its module, and how big it is: `along` and `across` in drawing units (as `Face::screen_point`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct KnobGeometry {
     pub along: f32,
